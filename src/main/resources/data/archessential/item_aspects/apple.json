@@ -1,0 +1,13 @@
+{
+  "item": "minecraft:apple",
+  "aspects": {
+    "elements": {
+      "water": 2,
+      "earth": 1
+    },
+    "qualities": {
+      "vital": 3,
+      "flowing": 1
+    }
+  }
+}

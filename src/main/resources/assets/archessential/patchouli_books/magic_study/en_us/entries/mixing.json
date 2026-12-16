@@ -1,0 +1,15 @@
+{
+  "name": "Blending and Delivery",
+  "icon": "archessential:potion_mixer",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Put two or three potions and an empty bottle together in the input grid, and supply 10 mana. The result combines effects without stacking their levels or durations."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Gunpowder creates splash potions. Dragon breath with splash potions or gunpowder creates lingering potions. Ingredient containers are returned."
+    }
+  ]
+}

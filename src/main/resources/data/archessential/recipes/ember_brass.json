@@ -1,0 +1,39 @@
+{
+  "type": "archessential:alchemy",
+  "station": "furnace",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:copper_ingot"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:gold_nugget"
+      },
+      "count": 2
+    },
+    {
+      "essence": "fire",
+      "count": 6
+    },
+    {
+      "essence": "earth",
+      "count": 4
+    },
+    {
+      "essence": "stable",
+      "count": 4
+    }
+  ],
+  "mana_cost": 24,
+  "power_per_tick": 0,
+  "duration": 180,
+  "results": [
+    {
+      "item": "archessential:ember_brass_ingot",
+      "count": 2
+    }
+  ]
+}

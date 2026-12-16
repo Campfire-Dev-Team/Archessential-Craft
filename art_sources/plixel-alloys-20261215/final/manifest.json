@@ -1,0 +1,98 @@
+[
+  {
+    "id": "conductive_mithril_ingot",
+    "name": "导魔秘银锭",
+    "variant": "e",
+    "seed": 120151,
+    "denoise": 0.35,
+    "prompt": "minecraft inventory item texture, one solid cast metal ingot, polished SILVER alloy bar with subtle pale teal reflections, broad flat metallic top face, angular beveled edges, bright sharp white specular stripe on upper left edge, dark steel blue front face, metal lustre, crisp pixel art clusters, centered isolated on white background",
+    "negative_prompt": "gemstone, gem, crystal, rock, ore, jewel, translucent, glowing, luminous, magic aura, liquid, rounded blob, nugget, coins, pile, objects, photorealism, 3d render, text, watermark, blurry, smooth gradient, soft shading",
+    "reference_palette": {
+      "o": "#25383e",
+      "s": "#405d68",
+      "m": "#779da7",
+      "l": "#b2cdd0",
+      "h": "#edf4df"
+    },
+    "selected_candidate": "art\\plixel-alloys-20261215\\beveled\\candidates\\conductive_mithril_ingot_e\\11_conductive_mithril_ingot_e_texture_00001_.png",
+    "source": "plixel-alloys-20261215/final/conductive_mithril_ingot.aseprite",
+    "output": "plixel-alloys-20261215/final/conductive_mithril_ingot.png",
+    "palette": [
+      "#203539",
+      "#32535b",
+      "#446973",
+      "#749ea5",
+      "#aacfd2",
+      "#e9f6e6"
+    ],
+    "finishing": "Aseprite MCP: merge near-duplicate colors and add two top reflection pixels; preserve candidate silhouette",
+    "checkpoint": "v1-5-pruned-emaonly-fp16.safetensors",
+    "lora": "Plixel-SD-1.5.safetensors",
+    "attribution": "Plixel - Minecraft by OVAWARE",
+    "model_source": "https://huggingface.co/OVAWARE/plixel-minecraft"
+  },
+  {
+    "id": "phase_steel_ingot",
+    "name": "镇相钢锭",
+    "variant": "e",
+    "seed": 120152,
+    "denoise": 0.35,
+    "prompt": "minecraft inventory item texture, one solid forged STEEL INGOT, cool gunmetal grey steel bar, broad smooth flat metal top, chamfered rectangular corners, narrow silvery reflected highlight on upper left, darker blue grey front face, subtle violet steel undertone, metallic finish, crisp pixel art clusters, centered isolated on white background",
+    "negative_prompt": "gemstone, gem, crystal, rock, ore, jewel, translucent, glowing, luminous, magic aura, liquid, rounded blob, nugget, coins, pile, objects, photorealism, 3d render, text, watermark, blurry, smooth gradient, soft shading",
+    "reference_palette": {
+      "o": "#25262f",
+      "s": "#383e50",
+      "m": "#68758a",
+      "l": "#9fa9b8",
+      "h": "#e0e5e5"
+    },
+    "selected_candidate": "art\\plixel-alloys-20261215\\beveled\\candidates\\phase_steel_ingot_e\\11_phase_steel_ingot_e_texture_00001_.png",
+    "source": "plixel-alloys-20261215/final/phase_steel_ingot.aseprite",
+    "output": "plixel-alloys-20261215/final/phase_steel_ingot.png",
+    "palette": [
+      "#24242c",
+      "#353b4d",
+      "#646f7f",
+      "#6a768b",
+      "#a0a9b4",
+      "#d9ddde"
+    ],
+    "finishing": "Aseprite MCP: merge near-duplicate colors and add two top reflection pixels; preserve candidate silhouette",
+    "checkpoint": "v1-5-pruned-emaonly-fp16.safetensors",
+    "lora": "Plixel-SD-1.5.safetensors",
+    "attribution": "Plixel - Minecraft by OVAWARE",
+    "model_source": "https://huggingface.co/OVAWARE/plixel-minecraft"
+  },
+  {
+    "id": "ember_brass_ingot",
+    "name": "熔心黄铜锭",
+    "variant": "e",
+    "seed": 120153,
+    "denoise": 0.35,
+    "prompt": "minecraft inventory item texture, one solid cast BRASS INGOT, heavy yellow brass metal bar, warm golden top with crisp pale specular reflection, beveled rectangular edges, dark copper brown front face, polished metal surface, clean pixel art clusters, centered isolated on white background",
+    "negative_prompt": "gemstone, gem, crystal, rock, ore, jewel, translucent, glowing, luminous, magic aura, liquid, rounded blob, nugget, coins, pile, objects, photorealism, 3d render, text, watermark, blurry, smooth gradient, soft shading",
+    "reference_palette": {
+      "o": "#442c21",
+      "s": "#794829",
+      "m": "#b57a3e",
+      "l": "#e2b66a",
+      "h": "#fff0b8"
+    },
+    "selected_candidate": "art\\plixel-alloys-20261215\\beveled\\candidates\\ember_brass_ingot_e\\11_ember_brass_ingot_e_texture_00001_.png",
+    "source": "plixel-alloys-20261215/final/ember_brass_ingot.aseprite",
+    "output": "plixel-alloys-20261215/final/ember_brass_ingot.png",
+    "palette": [
+      "#452a1d",
+      "#764a2b",
+      "#ad763a",
+      "#b98445",
+      "#deb46a",
+      "#fff5bb"
+    ],
+    "finishing": "Aseprite MCP: merge near-duplicate colors and add two top reflection pixels; preserve candidate silhouette",
+    "checkpoint": "v1-5-pruned-emaonly-fp16.safetensors",
+    "lora": "Plixel-SD-1.5.safetensors",
+    "attribution": "Plixel - Minecraft by OVAWARE",
+    "model_source": "https://huggingface.co/OVAWARE/plixel-minecraft"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "item": "minecraft:glow_berries",
+  "aspects": {
+    "elements": {
+      "water": 2,
+      "air": 1
+    },
+    "qualities": {
+      "vital": 2,
+      "flowing": 1
+    }
+  }
+}

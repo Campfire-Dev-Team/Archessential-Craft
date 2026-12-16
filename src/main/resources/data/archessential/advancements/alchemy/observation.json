@@ -1,0 +1,23 @@
+{
+  "criteria": {
+    "learn": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "archessential:magic_lens"
+    },
+    "title": {
+      "translate": "research.archessential.observation"
+    },
+    "description": {
+      "translate": "research.archessential.observation.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "minecraft:textures/block/deepslate.png"
+  }
+}

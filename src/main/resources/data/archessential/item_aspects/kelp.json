@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:kelp",
+  "aspects": {
+    "elements": {
+      "water": 2
+    },
+    "qualities": {
+      "vital": 1
+    }
+  }
+}

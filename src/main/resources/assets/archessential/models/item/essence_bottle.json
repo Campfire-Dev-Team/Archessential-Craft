@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "archessential:item/essence_bottle",
+    "layer1": "archessential:item/essence_bottle_content"
+  }
+}

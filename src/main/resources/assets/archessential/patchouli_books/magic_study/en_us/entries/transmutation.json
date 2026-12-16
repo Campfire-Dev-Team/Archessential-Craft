@@ -1,0 +1,15 @@
+{
+  "name": "Transmutation",
+  "icon": "archessential:transmutation_furnace",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place ordinary ingredients and bottled essences together in the input grid. Bottles are reserved as items; only the needed essence is consumed at completion. Unused contents and empty bottles are returned."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Charge transfers up to 50 player mana. The output grid receives products and containers. Pause suspends processing; cancel releases reserved ingredients."
+    }
+  ]
+}

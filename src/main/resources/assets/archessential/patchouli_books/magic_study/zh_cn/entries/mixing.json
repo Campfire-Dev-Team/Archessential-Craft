@@ -1,0 +1,15 @@
+{
+  "name": "复方与剂型",
+  "icon": "archessential:potion_mixer",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "调和台原料区放入两至三瓶药剂和一只空瓶，注入10魔力即可调成一瓶复方。所有瓶子都作为普通物品输入；重复药效取最大值，不叠加。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "火药制成喷溅型；龙息配合喷溅药剂或火药制成滞留型。空瓶随产物返还。"
+    }
+  ]
+}

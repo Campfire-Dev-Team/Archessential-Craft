@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:stone",
+  "aspects": {
+    "elements": {
+      "earth": 3
+    },
+    "qualities": {
+      "stable": 2
+    }
+  }
+}

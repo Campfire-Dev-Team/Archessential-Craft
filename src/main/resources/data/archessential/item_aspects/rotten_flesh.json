@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:rotten_flesh",
+  "aspects": {
+    "elements": {
+      "water": 1
+    },
+    "qualities": {
+      "vital": 2
+    }
+  }
+}

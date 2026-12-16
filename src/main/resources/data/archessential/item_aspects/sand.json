@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:sand",
+  "aspects": {
+    "elements": {
+      "earth": 2
+    },
+    "qualities": {
+      "stable": 1
+    }
+  }
+}

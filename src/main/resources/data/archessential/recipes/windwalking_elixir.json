@@ -1,0 +1,51 @@
+{
+  "type": "archessential:alchemy",
+  "station": "furnace",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:rabbit_foot"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:feather"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:glass_bottle"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:water_bucket"
+      },
+      "count": 1
+    },
+    {
+      "essence": "air",
+      "count": 6
+    },
+    {
+      "essence": "flowing",
+      "count": 6
+    }
+  ],
+  "mana_cost": 20,
+  "power_per_tick": 0,
+  "duration": 120,
+  "results": [
+    {
+      "item": "archessential:windwalking_elixir",
+      "count": 1
+    },
+    {
+      "item": "minecraft:bucket",
+      "count": 1
+    }
+  ]
+}

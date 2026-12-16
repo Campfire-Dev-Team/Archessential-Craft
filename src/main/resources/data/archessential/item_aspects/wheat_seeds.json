@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:wheat_seeds",
+  "aspects": {
+    "elements": {
+      "earth": 1
+    },
+    "qualities": {
+      "vital": 2
+    }
+  }
+}

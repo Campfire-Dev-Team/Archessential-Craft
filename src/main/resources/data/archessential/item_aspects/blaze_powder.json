@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:blaze_powder",
+  "aspects": {
+    "elements": {
+      "fire": 4,
+      "air": 1
+    },
+    "qualities": {
+      "flowing": 1
+    }
+  }
+}

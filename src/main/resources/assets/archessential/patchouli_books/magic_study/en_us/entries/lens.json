@@ -1,0 +1,1 @@
+{"name":"Magic Lens","icon":"archessential:magic_lens","category":"archessential:basics","pages":[{"type":"patchouli:text","text":"The lens only tells whether the current chunk is above, below, or at the standard mana value. It does not reveal an exact number."},{"type":"patchouli:crafting","recipe":"archessential:magic_lens"}]}

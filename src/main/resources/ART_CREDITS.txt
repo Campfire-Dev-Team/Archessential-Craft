@@ -1,0 +1,17 @@
+Archessential Craft - alloy ingot texture provenance (0.5.1)
+
+Affected textures: conductive_mithril_ingot.png, phase_steel_ingot.png,
+ember_brass_ingot.png.
+
+Authored shape guides and Aseprite finishing: Archessential Craft project.
+Local generation workflow: ComfyUI, Stable Diffusion 1.5 and Plixel.
+LoRA: Plixel - Minecraft, by OVAWARE.
+Source: https://huggingface.co/OVAWARE/plixel-minecraft
+Model license: bespoke-lora-trained-license.
+License reference:
+https://multimodal.art/civitai-licenses?allowNoCredit=False&allowCommercialUse=Image&allowDerivatives=True&allowDifferentLicense=True
+Base model source: https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive
+Base model license: CreativeML Open RAIL-M.
+
+Model weights are not included. Prompts, seeds, model digests, working files and
+the downloaded model card are retained in the project's art directory.

@@ -1,0 +1,15 @@
+{
+  "name": "开始炼金",
+  "icon": "archessential:magic_lens",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "右键魔法透镜学习观察。炼金坩埚直接在世界中操作：手持原料右键投入一件，手持玻璃瓶右键收集元质，空手右键查看内容。潜行空手可取回未处理的原料。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "坩埚下方放点燃的营火。它没有操作界面，也不精确选择元质，取出时优先装瓶含量最高的元质。强热源会产生紊流和短时不良效果。"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Essence Distillation",
+  "icon": "archessential:essence_distiller",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Insert material, vanilla fuel and empty bottles. Fuel lasts for the same duration as in a vanilla furnace. A lava bucket leaves its empty bucket in the fuel slot."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A exports the largest stock; 1-7 select water, fire, earth, air, vital, flowing and stable. Bottle collects once; continuous bottling supports automation."
+    }
+  ]
+}

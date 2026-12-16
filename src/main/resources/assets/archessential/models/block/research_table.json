@@ -1,0 +1,19 @@
+{
+  "textures": {
+    "wood": "minecraft:block/spruce_planks",
+    "paper": "minecraft:block/white_wool",
+    "metal": "minecraft:block/iron_block",
+    "glass": "minecraft:block/glass",
+    "particle": "minecraft:block/spruce_planks"
+  },
+  "elements": [
+    { "from": [0, 8, 0], "to": [16, 10, 16], "faces": { "down": { "texture": "#wood" }, "up": { "texture": "#wood" }, "north": { "texture": "#wood" }, "south": { "texture": "#wood" }, "west": { "texture": "#wood" }, "east": { "texture": "#wood" } } },
+    { "from": [1, 0, 1], "to": [3, 8, 3], "faces": { "down": { "texture": "#wood" }, "up": { "texture": "#wood" }, "north": { "texture": "#wood" }, "south": { "texture": "#wood" }, "west": { "texture": "#wood" }, "east": { "texture": "#wood" } } },
+    { "from": [13, 0, 1], "to": [15, 8, 3], "faces": { "down": { "texture": "#wood" }, "up": { "texture": "#wood" }, "north": { "texture": "#wood" }, "south": { "texture": "#wood" }, "west": { "texture": "#wood" }, "east": { "texture": "#wood" } } },
+    { "from": [1, 0, 13], "to": [3, 8, 15], "faces": { "down": { "texture": "#wood" }, "up": { "texture": "#wood" }, "north": { "texture": "#wood" }, "south": { "texture": "#wood" }, "west": { "texture": "#wood" }, "east": { "texture": "#wood" } } },
+    { "from": [13, 0, 13], "to": [15, 8, 15], "faces": { "down": { "texture": "#wood" }, "up": { "texture": "#wood" }, "north": { "texture": "#wood" }, "south": { "texture": "#wood" }, "west": { "texture": "#wood" }, "east": { "texture": "#wood" } } },
+    { "from": [5, 10, 4], "to": [12, 10.2, 12], "faces": { "up": { "texture": "#paper" }, "north": { "texture": "#paper" }, "south": { "texture": "#paper" }, "west": { "texture": "#paper" }, "east": { "texture": "#paper" } } },
+    { "from": [3, 10, 3], "to": [4, 11, 9], "faces": { "down": { "texture": "#metal" }, "up": { "texture": "#metal" }, "north": { "texture": "#metal" }, "south": { "texture": "#metal" }, "west": { "texture": "#metal" }, "east": { "texture": "#metal" } } },
+    { "from": [1, 11, 2], "to": [6, 11.5, 7], "faces": { "down": { "texture": "#metal" }, "up": { "texture": "#glass" }, "north": { "texture": "#metal" }, "south": { "texture": "#metal" }, "west": { "texture": "#metal" }, "east": { "texture": "#metal" } } }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:sugar_cane",
+  "aspects": {
+    "elements": {
+      "water": 3
+    },
+    "qualities": {
+      "flowing": 2,
+      "vital": 1
+    }
+  }
+}

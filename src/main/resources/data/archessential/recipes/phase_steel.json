@@ -1,0 +1,43 @@
+{
+  "type": "archessential:alchemy",
+  "station": "furnace",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:obsidian"
+      },
+      "count": 1
+    },
+    {
+      "essence": "earth",
+      "count": 8
+    },
+    {
+      "essence": "stable",
+      "count": 8
+    },
+    {
+      "essence": "water",
+      "count": 2
+    }
+  ],
+  "mana_cost": 32,
+  "power_per_tick": 0,
+  "duration": 240,
+  "results": [
+    {
+      "item": "archessential:phase_steel_ingot",
+      "count": 2
+    },
+    {
+      "item": "archessential:inert_slag",
+      "count": 1
+    }
+  ]
+}

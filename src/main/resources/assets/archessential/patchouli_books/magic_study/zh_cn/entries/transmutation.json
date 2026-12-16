@@ -1,0 +1,15 @@
+{
+  "name": "炼金转化炉",
+  "icon": "archessential:transmutation_furnace",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把普通原料与瓶装元质一起放入左侧原料区。元质不会自动倒入缓存；配方完成时才从瓶子扣除所需数量，多余元质仍装在原瓶中，空瓶也会返还。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "点击注魔注入至多50点个人魔力。右上区域接收全部产物和回收瓶。暂停停止运行，取消解除占用；都不会吞掉未结算原料。"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "archessential:alchemical_crucible",
+    "archessential:essence_distiller",
+    "archessential:transmutation_furnace",
+    "archessential:potion_mixer"
+  ]
+}

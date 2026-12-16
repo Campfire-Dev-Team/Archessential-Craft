@@ -1,0 +1,15 @@
+{
+  "name": "Elements and Qualities",
+  "icon": "minecraft:amethyst_shard",
+  "category": "archessential:basics",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Materials hold four elements: water, fire, earth, and air; and three qualities: vital, flowing, and stable. Elements describe a material's natural tendency. Qualities describe how it changes. These are recipe resources for alchemy and rituals, not automatic physical effects."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each item holds fixed quantities. Their exact amounts require research or equipment. The fifth element, aether, concerns world-scale magic and belongs to advanced studies."
+    }
+  ]
+}

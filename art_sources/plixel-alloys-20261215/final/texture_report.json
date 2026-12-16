@@ -1,0 +1,41 @@
+[
+  {
+    "id": "conductive_mithril_ingot",
+    "size": [
+      16,
+      16
+    ],
+    "alpha": [
+      0,
+      255
+    ],
+    "opaque_colors": 6,
+    "opaque_pixels": 105
+  },
+  {
+    "id": "phase_steel_ingot",
+    "size": [
+      16,
+      16
+    ],
+    "alpha": [
+      0,
+      255
+    ],
+    "opaque_colors": 6,
+    "opaque_pixels": 105
+  },
+  {
+    "id": "ember_brass_ingot",
+    "size": [
+      16,
+      16
+    ],
+    "alpha": [
+      0,
+      255
+    ],
+    "opaque_colors": 6,
+    "opaque_pixels": 105
+  }
+]

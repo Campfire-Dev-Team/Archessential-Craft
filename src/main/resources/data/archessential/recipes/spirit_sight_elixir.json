@@ -1,0 +1,55 @@
+{
+  "type": "archessential:alchemy",
+  "station": "furnace",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:golden_carrot"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:amethyst_shard"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:glass_bottle"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:water_bucket"
+      },
+      "count": 1
+    },
+    {
+      "essence": "air",
+      "count": 4
+    },
+    {
+      "essence": "stable",
+      "count": 4
+    },
+    {
+      "essence": "flowing",
+      "count": 2
+    }
+  ],
+  "mana_cost": 20,
+  "power_per_tick": 0,
+  "duration": 120,
+  "results": [
+    {
+      "item": "archessential:spirit_sight_elixir",
+      "count": 1
+    },
+    {
+      "item": "minecraft:bucket",
+      "count": 1
+    }
+  ]
+}

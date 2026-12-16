@@ -1,0 +1,250 @@
+package io.github.SanWhite0.archessential.alchemy;
+
+import com.google.gson.JsonParser;
+import io.github.SanWhite0.archessential.ArchessentialCraft;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.*;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.gametest.*;
+import java.util.*;
+
+@GameTestHolder(ArchessentialCraft.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class AlchemyGameTests {
+    private static AlchemyMachineEntity machine(GameTestHelper h, MachineKind kind) {
+        h.setBlock(new BlockPos(2,2,2), AlchemyContent.MACHINES.get(kind).get());
+        var m = (AlchemyMachineEntity)h.getBlockEntity(new BlockPos(2,2,2));
+        m.licensed = true;
+        return m;
+    }
+    private static void tick(GameTestHelper h, AlchemyMachineEntity m, int times) {
+        for (int i = 0; i < times; i++) AlchemyMachineEntity.tick(h.getLevel(),m.getBlockPos(),m.getBlockState(),m);
+    }
+    @GameTest(template="alchemy_test") public static void distillationAndCapacity(GameTestHelper h) {
+        var m = machine(h,MachineKind.DISTILLER);
+        m.inventory.setStackInSlot(0,new ItemStack(Items.APPLE,2));
+        m.inventory.setStackInSlot(6,new ItemStack(Items.COAL));
+        tick(h,m,AlchemyConfig.DISTILLER_TIME.get());
+        h.assertTrue(m.aspects[0]==2 && m.aspects[2]==1 && m.aspects[4]==3 && m.aspects[5]==1,"Fixed per-item aspects");
+        h.assertTrue(m.inventory.getStackInSlot(0).getCount()==1,"Exactly one input consumed");
+        m.aspects[0]=AlchemyConfig.CAPACITY.get();
+        tick(h,m,AlchemyConfig.DISTILLER_TIME.get());
+        h.assertTrue(m.inventory.getStackInSlot(0).getCount()==1,"Full tank must not consume input");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void bottleRoundTrip(GameTestHelper h) {
+        var m=machine(h,MachineKind.DISTILLER);
+        m.aspects[1]=20;
+        m.inventory.setStackInSlot(7,new ItemStack(Items.GLASS_BOTTLE));
+        h.assertTrue(m.exportBottle(),"Bottle export");
+        var bottle=m.inventory.getStackInSlot(8).copy();
+        h.assertTrue(Essences.type(bottle)==1 && Essences.amount(bottle)==16 && m.aspects[1]==4,"Exact amounts");
+        var target=machine(h,MachineKind.FURNACE);
+        target.inventory.setStackInSlot(0,bottle);
+        tick(h,target,1);
+        h.assertTrue(target.aspects[1]==0 && target.inventory.getStackInSlot(0).getCount()==1,"Bottled ingredients must not be silently drained into a cache");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void overlapMatching(GameTestHelper h) {
+        String json="""
+          {"station":"furnace","ingredients":[
+           {"ingredient":[{"item":"minecraft:iron_ingot"},{"item":"minecraft:copper_ingot"}],"count":1},
+           {"ingredient":{"item":"minecraft:iron_ingot"},"count":1}],
+           "results":[{"item":"minecraft:gold_ingot"}],"duration":2}
+          """;
+        var recipe = new AlchemyRecipe(ResourceLocation.fromNamespaceAndPath("archessential","test"),JsonParser.parseString(json).getAsJsonObject());
+        var stacks = new ArrayList<>(Collections.nCopies(6,ItemStack.EMPTY));
+        stacks.set(0,new ItemStack(Items.IRON_INGOT)); stacks.set(1,new ItemStack(Items.COPPER_INGOT));
+        int[] used=recipe.consumption(stacks);
+        h.assertTrue(used!=null && used[0]==1 && used[1]==1,"Overlapping ingredients must allocate correctly");
+        stacks.set(1,ItemStack.EMPTY);
+        h.assertTrue(recipe.consumption(stacks)==null,"Cannot double count a shared ingredient");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void reserveSaveBlockAndCommit(GameTestHelper h) {
+        var m=machine(h,MachineKind.FURNACE);
+        m.mana=100;
+        m.inventory.setStackInSlot(2,Essences.bottle(3,4)); m.inventory.setStackInSlot(3,Essences.bottle(5,6)); m.inventory.setStackInSlot(4,Essences.bottle(6,2));
+        m.inventory.setStackInSlot(0,new ItemStack(ArchessentialCraft.MITHRIL_INGOT.get()));
+        m.inventory.setStackInSlot(1,new ItemStack(Items.COPPER_INGOT));
+        tick(h,m,1);
+        h.assertTrue(m.inventory.extractItem(0,1,false).isEmpty(),"Reserved input cannot be removed");
+        CompoundTag saved=m.saveWithoutMetadata();
+        var reloaded=new AlchemyMachineEntity(m.getBlockPos(),m.getBlockState());
+        reloaded.setLevel(h.getLevel()); reloaded.load(saved);
+        for(int i:AlchemyMachineEntity.OUTPUTS) reloaded.inventory.setStackInSlot(i,new ItemStack(Items.DIRT,64));
+        tick(h,reloaded,200);
+        h.assertTrue(!reloaded.inventory.getStackInSlot(0).isEmpty(),"Blocked output keeps input");
+        h.assertTrue(reloaded.inventory.getStackInSlot(2).getCount()==1,"Reserved bottles stay visible across reload");
+        for(int i:AlchemyMachineEntity.OUTPUTS) reloaded.inventory.setStackInSlot(i,ItemStack.EMPTY);
+        tick(h,reloaded,1);
+        h.assertTrue(reloaded.inventory.getStackInSlot(0).isEmpty(),"Completion consumes input");
+        h.assertTrue(reloaded.inventory.getStackInSlot(8).is(AlchemyContent.MATERIALS.get("conductive_mithril_ingot").get()),"Correct output");
+        tick(h,reloaded,200);
+        h.assertTrue(reloaded.inventory.getStackInSlot(8).getCount()==1,"Reload and repeated tick cannot duplicate result");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void cancellationRefund(GameTestHelper h) {
+        var m=machine(h,MachineKind.FURNACE); m.mana=100;
+        m.inventory.setStackInSlot(2,Essences.bottle(3,4)); m.inventory.setStackInSlot(3,Essences.bottle(5,6)); m.inventory.setStackInSlot(4,Essences.bottle(6,2));
+        m.inventory.setStackInSlot(0,new ItemStack(ArchessentialCraft.MITHRIL_INGOT.get()));
+        m.inventory.setStackInSlot(1,new ItemStack(Items.COPPER_INGOT));
+        tick(h,m,1);
+        int reservedMana=m.mana;
+        m.cancel();
+        h.assertTrue(m.mana==reservedMana+24 && m.inventory.getStackInSlot(2).getCount()==1 && m.inventory.getStackInSlot(3).getCount()==1,"Refund reserved resources once");
+        m.cancel();h.assertTrue(m.inventory.getStackInSlot(3).getCount()==1,"Repeated cancellation cannot refund twice");
+        h.assertTrue(m.inventory.getStackInSlot(0).getCount()==1,"Cancel preserves input");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void potionMixDoesNotAmplify(GameTestHelper h) {
+        var items=new ArrayList<>(Collections.nCopies(6,ItemStack.EMPTY));
+        items.set(0,AlchemyContent.ELIXIRS.get("windwalking").get().getDefaultInstance());
+        items.set(1,AlchemyContent.ELIXIRS.get("windwalking").get().getDefaultInstance());
+        items.set(2,new ItemStack(Items.GUNPOWDER));
+        var mix=PotionMixing.mix(items);
+        h.assertTrue(mix!=null && mix.output().is(Items.SPLASH_POTION),"Splash blend");
+        var effects=PotionUtils.getMobEffects(mix.output());
+        h.assertTrue(effects.size()==2,"Repeated effect deduplicated");
+        h.assertTrue(effects.get(0).getDuration()==600 && effects.get(0).getAmplifier()==0,"No duration/potency multiplication");
+        var longDose=ElixirFormulation.refine(items.get(0),false);
+        h.assertTrue(PotionUtils.getMobEffects(longDose).get(0).getDuration()==1200,"Stable essence duration refinement");
+        var strongDose=ElixirFormulation.refine(items.get(0),true);
+        h.assertTrue(PotionUtils.getMobEffects(strongDose).get(0).getAmplifier()==1,"Stable essence potency refinement");
+        h.succeed();
+    }
+@GameTest(template="alchemy_test") public static void cooldownAndPercentageRestoration(GameTestHelper h) {
+        var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        io.github.SanWhite0.archessential.magic.ManaSystem.setMaximum(player,200);
+        int current=io.github.SanWhite0.archessential.magic.ManaSystem.current(player);
+        io.github.SanWhite0.archessential.magic.ManaSystem.tryConsume(player,current);
+        player.getPersistentData().putLong("archessential_restore_ready",0);
+        AlchemyEffects.RESTORE.get().applyInstantenousEffect(null,null,player,0,1);
+        h.assertTrue(io.github.SanWhite0.archessential.magic.ManaSystem.current(player)==70,"35 percent of maximum, not fixed 35");
+        AlchemyEffects.RESTORE.get().applyInstantenousEffect(null,null,player,0,1);
+        h.assertTrue(io.github.SanWhite0.archessential.magic.ManaSystem.current(player)==70,"Second dose blocked by shared cooldown");
+        player.removeEffect(AlchemyEffects.EMPOWER.get());
+        player.addEffect(new MobEffectInstance(AlchemyEffects.EMPOWER.get(),240));
+        h.assertTrue(Math.abs(AlchemyEffects.power(player)-1.25)<.0001,"Empowerment modifies live attribute");
+        h.assertTrue(AlchemyEffects.cooldown(player,100)==75,"Empowerment reduces spell cooldown");
+        player.removeEffect(AlchemyEffects.EMPOWER.get());
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void automationAndSimulation(GameTestHelper h) {
+        var m=machine(h,MachineKind.FURNACE);
+        var top=m.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER,Direction.UP).orElseThrow(IllegalStateException::new);
+        var bottom=m.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER,Direction.DOWN).orElseThrow(IllegalStateException::new);
+        top.insertItem(0,new ItemStack(Items.IRON_INGOT),false);
+        h.assertTrue(top.extractItem(0,1,false).isEmpty(),"Automatic input faces cannot drain raw ingredients");
+        h.assertTrue(!bottom.insertItem(0,new ItemStack(Items.IRON_INGOT),false).isEmpty(),"Output face rejects insertion");
+        var port=m.getCapability(ManaPort.CAPABILITY).orElseThrow(IllegalStateException::new);
+        h.assertTrue(port.receive(50,true)==50 && m.mana==0,"Simulating transfer must not generate mana");
+        port.receive(50,false);
+        h.assertTrue(m.mana==50,"Actual transfer inserts once");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void preventFireBeforeIgnition(GameTestHelper h) {
+        var pig=h.spawn(EntityType.PIG,new BlockPos(2,2,2));
+        pig.setSecondsOnFire(5);
+        h.assertTrue(pig.getRemainingFireTicks()>0,"Control entity ignites");
+        var elixir=AlchemyContent.ELIXIRS.get("salamander").get().getDefaultInstance();
+        elixir.getItem().finishUsingItem(elixir,h.getLevel(),pig);
+        h.assertTrue(pig.hasEffect(AlchemyEffects.SALAMANDER.get()),"Drinking grants advanced fire protection");
+        h.assertTrue(pig.hasEffect(MobEffects.FIRE_RESISTANCE),"Drinking includes vanilla fire resistance");
+        h.assertTrue(pig.getEffect(MobEffects.FIRE_RESISTANCE).getDuration()==1200,"Vanilla resistance lasts one minute");
+        float health=pig.getHealth();
+        h.assertTrue(!pig.hurt(h.getLevel().damageSources().lava(),4),"Lava damage is blocked by vanilla fire resistance");
+        h.assertTrue(!pig.hurt(h.getLevel().damageSources().inFire(),4),"Fire damage is blocked by vanilla fire resistance");
+        h.assertTrue(pig.getHealth()==health,"Fire and lava cannot reduce health while protected");
+        pig.setSecondsOnFire(15);
+        pig.setRemainingFireTicks(100);
+        h.assertTrue(pig.getRemainingFireTicks()<=0,"Salamander blocks both fire entry points");
+        h.assertTrue(!pig.isOnFire(),"No one-tick fire window");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void salamanderResistanceSurvivesMixingAndRefining(GameTestHelper h) {
+        var elixir=AlchemyContent.ELIXIRS.get("salamander").get().getDefaultInstance();
+        var refined=ElixirFormulation.refine(elixir,false);
+        h.assertTrue(PotionUtils.getMobEffects(refined).stream().anyMatch(effect ->
+                effect.getEffect()==MobEffects.FIRE_RESISTANCE && effect.getDuration()==2400),
+                "Duration refinement extends vanilla fire resistance");
+        var inputs=new ArrayList<>(Collections.nCopies(6,ItemStack.EMPTY));
+        inputs.set(0,refined); inputs.set(1,new ItemStack(Items.GUNPOWDER));
+        var splash=PotionMixing.mix(inputs);
+        h.assertTrue(splash!=null && splash.output().is(Items.SPLASH_POTION),"Salamander can become a splash potion");
+        h.assertTrue(PotionUtils.getMobEffects(splash.output()).stream().anyMatch(effect ->
+                effect.getEffect()==MobEffects.FIRE_RESISTANCE && effect.getDuration()==2400),
+                "Splash blend preserves vanilla fire resistance");
+        inputs.set(0,splash.output()); inputs.set(1,new ItemStack(Items.DRAGON_BREATH));
+        var lingering=PotionMixing.mix(inputs);
+        h.assertTrue(lingering!=null && lingering.output().is(Items.LINGERING_POTION),
+                "Splash potion can become lingering");
+        h.assertTrue(PotionUtils.getMobEffects(lingering.output()).stream().anyMatch(effect ->
+                effect.getEffect()==MobEffects.FIRE_RESISTANCE),"Lingering blend preserves vanilla fire resistance");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void crucibleWorldInteraction(GameTestHelper h) {
+        var m=machine(h,MachineKind.CRUCIBLE);
+        var p=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        p.getAbilities().instabuild=false;
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.APPLE,2));
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(m.inventory.getStackInSlot(0).is(Items.APPLE)&&p.getMainHandItem().getCount()==1,"Right-click inserts one item");
+        h.assertTrue(m.createMenu(1,p.getInventory(),p)==null,"Crucible never opens a GUI");
+        m.aspects[0]=4;p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.GLASS_BOTTLE));
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(Essences.type(p.getMainHandItem())==0&&Essences.amount(p.getMainHandItem())==4&&m.aspects[0]==0,"Right-click bottles exact amount");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void vanillaFuelContainerAndBurnTime(GameTestHelper h) {
+        var m=machine(h,MachineKind.DISTILLER);
+        m.inventory.setStackInSlot(0,new ItemStack(Items.APPLE));
+        m.inventory.setStackInSlot(6,new ItemStack(Items.LAVA_BUCKET));
+        tick(h,m,1);
+        h.assertTrue(m.burn==net.minecraftforge.common.ForgeHooks.getBurnTime(new ItemStack(Items.LAVA_BUCKET),net.minecraft.world.item.crafting.RecipeType.SMELTING),"Uses vanilla burn time");
+        h.assertTrue(m.inventory.getStackInSlot(6).is(Items.BUCKET),"Empty bucket remains in fuel slot like furnace");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void bottledRemainderConserved(GameTestHelper h) {
+        var slots=new ArrayList<>(Collections.nCopies(12,ItemStack.EMPTY));
+        slots.set(0,Essences.bottle(3,16));int[] cost=new int[7];cost[3]=4;
+        var payment=BottledIngredients.plan(slots,new int[12],cost);
+        h.assertTrue(payment!=null&&payment.use()[0]==1,"One input bottle is reserved");
+        h.assertTrue(payment.returns().size()==1&&Essences.amount(payment.returns().get(0))==12,"Unused essence returned in same container");
+        cost[3]=16;payment=BottledIngredients.plan(slots,new int[12],cost);
+        h.assertTrue(payment.returns().size()==1&&payment.returns().get(0).is(Items.GLASS_BOTTLE),"Exactly emptied bottle is returned");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void hiddenInputsRejectedAndBucketExtracted(GameTestHelper h) {
+        var m=machine(h,MachineKind.DISTILLER);
+        for(int slot:new int[]{1,12,13,14,15,16,17})
+            h.assertTrue(!m.inventory.insertItem(slot,Essences.bottle(0,16),false).isEmpty(),"Hidden slots reject insertion");
+        m.inventory.setStackInSlot(12,Essences.bottle(2,11));
+        tick(h,m,1);
+        h.assertTrue(m.inventory.getStackInSlot(12).isEmpty() && Essences.amount(m.inventory.getStackInSlot(8))==11,"Legacy hidden item becomes visible in outputs without loss");
+        m.inventory.setStackInSlot(0,new ItemStack(Items.APPLE));
+        m.inventory.setStackInSlot(6,new ItemStack(Items.LAVA_BUCKET)); tick(h,m,1);
+        var bottom=m.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER,Direction.DOWN).orElseThrow(IllegalStateException::new);
+        h.assertTrue(bottom.extractItem(bottom.getSlots()-1,1,false).is(Items.BUCKET),"Hopper can recover fuel container");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void residueNeedsAndReturnsContainer(GameTestHelper h) {
+        var p=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        p.getAbilities().instabuild=false;
+        var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
+        p.setItemInHand(hand,Essences.residue(2,7));
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        p.getMainHandItem().getItem().use(h.getLevel(),p,hand);
+        h.assertTrue(p.getMainHandItem().getCount()==1,"Cannot conjure a glass container");
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(Items.GLASS_BOTTLE));
+        p.getMainHandItem().getItem().use(h.getLevel(),p,hand);
+        h.assertTrue(p.getMainHandItem().isEmpty() && Essences.amount(p.getOffhandItem())==7 && p.getOffhandItem().is(AlchemyContent.ESSENCE_BOTTLE.get()),"Rebottling preserves seven units and consumes one container");
+        h.succeed();
+    }
+}

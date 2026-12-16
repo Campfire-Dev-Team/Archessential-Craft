@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "archessential:deepslate_mithril_ore",
+    "archessential:alchemical_crucible",
+    "archessential:essence_distiller",
+    "archessential:transmutation_furnace",
+    "archessential:potion_mixer"
+  ]
+}

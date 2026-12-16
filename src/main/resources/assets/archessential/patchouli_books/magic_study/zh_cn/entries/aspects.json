@@ -1,0 +1,15 @@
+{
+  "name": "元素与质素",
+  "icon": "minecraft:amethyst_shard",
+  "category": "archessential:basics",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "材料具有水、火、土、风四元素，以及活素、流素、定素三质素。元素描述材料的自然倾向，质素描述材料如何变化。元质只在炼金与仪式中作为配方资源，不代表普通物品会燃烧、流动或生长。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "不同物品蕴含的元质种类和数量固定。没有研究或设备时，肉眼无法读出精确含量。第五元素以太与世界魔力有关，属于后期研究内容。"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:redstone",
+  "aspects": {
+    "elements": {
+      "earth": 1,
+      "air": 1
+    },
+    "qualities": {
+      "flowing": 3
+    }
+  }
+}

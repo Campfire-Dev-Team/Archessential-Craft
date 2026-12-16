@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:quartz",
+  "aspects": {
+    "elements": {
+      "earth": 2
+    },
+    "qualities": {
+      "stable": 4
+    }
+  }
+}

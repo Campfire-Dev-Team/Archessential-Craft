@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "active=false": {
+      "model": "archessential:block/transmutation_furnace"
+    },
+    "active=true": {
+      "model": "archessential:block/transmutation_furnace_active"
+    }
+  }
+}

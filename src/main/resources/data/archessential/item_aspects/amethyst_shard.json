@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:amethyst_shard",
+  "aspects": {
+    "elements": {
+      "earth": 2,
+      "air": 1
+    },
+    "qualities": {
+      "stable": 3
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "criteria": {
+    "learn": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "archessential:essence_distiller"
+    },
+    "title": {
+      "translate": "research.archessential.distillation"
+    },
+    "description": {
+      "translate": "research.archessential.distillation.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "parent": "archessential:alchemy/crucible"
+}

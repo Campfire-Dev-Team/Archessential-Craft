@@ -1,0 +1,1 @@
+{"name":"魔力","icon":"archessential:magic_lens","category":"archessential:basics","pages":[{"type":"patchouli:text","text":"我的魔力起始值与基础上限均为 100，每秒自然回复。每个区块有固定的魔力值（0～200），标准为 100；当前区块会影响回复速度。"},{"type":"patchouli:text","text":"高于标准值时，每高 100 点，回复增加 20 点；低于标准值时，每低 100 点，回复减少 5 点，向上取整且至少回复 5 点。默认情况下，区块值 125 回复 15 点/秒，75 回复 9 点/秒。服务器可在配置文件中调整这些参数。"}]}

@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:gunpowder",
+  "aspects": {
+    "elements": {
+      "fire": 2,
+      "air": 2
+    },
+    "qualities": {
+      "flowing": 1
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Principles of Alchemy",
+  "icon": "minecraft:cauldron",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Alchemy uses fixed aspect values for each item. A heated crucible breaks down known materials into measurable elements and qualities. Alchemical devices consume items, aspects, and mana according to recipes to produce repeatable results. Unknown items cannot yield free aspects."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Machines accept hopper input and output. The alchemical reactor splits complex recipes into nigredo, albedo, citrinitas, and rubedo stages. Each stage has defined inputs, duration, and output, and keeps its progress when power stops."
+    }
+  ]
+}

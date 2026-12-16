@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "filled=false": {
+      "model": "archessential:block/alchemical_crucible"
+    },
+    "filled=true": {
+      "model": "archessential:block/alchemical_crucible_filled"
+    }
+  }
+}

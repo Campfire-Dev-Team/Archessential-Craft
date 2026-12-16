@@ -1,0 +1,18 @@
+{
+  "model": "OVAWARE/plixel-minecraft",
+  "source": "https://huggingface.co/OVAWARE/plixel-minecraft",
+  "file": "Plixel-SD-1.5.safetensors",
+  "installed_path": "D:/ComfyUI/ComfyUI-aki-v2/ComfyUI/models/loras/Plixel-SD-1.5.safetensors",
+  "bytes": 9624952,
+  "sha256": "223ef0c22c1d918e23a69ec20aa4a8fac9216a060b68fa3d1042f6570c884321",
+  "verified_against": "Hugging Face repository Git LFS oid",
+  "base_model": "SD 1.5",
+  "base_checkpoint": "D:/ComfyUI/ComfyUI-aki-v2/ComfyUI/models/checkpoints/v1-5-pruned-emaonly-fp16.safetensors",
+  "base_source": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive",
+  "base_sha256": "e9476a13728cd75d8279f6ec8bad753a66a1957ca375a1464dc63b37db6e3916",
+  "base_note": "Existing SD1.5 checkpoint in the Stable Diffusion installation was incomplete; left untouched.",
+  "license": "bespoke-lora-trained-license",
+  "license_url": "https://multimodal.art/civitai-licenses?allowNoCredit=False&allowCommercialUse=Image&allowDerivatives=True&allowDifferentLicense=True",
+  "attribution": "Plixel - Minecraft, OVAWARE",
+  "note": "Record attribution for published generated assets. The model card and base model license remain applicable."
+}

@@ -1,0 +1,39 @@
+{
+  "type": "archessential:alchemy",
+  "station": "furnace",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "archessential:mithril_ingot"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:copper_ingot"
+      },
+      "count": 1
+    },
+    {
+      "essence": "air",
+      "count": 4
+    },
+    {
+      "essence": "flowing",
+      "count": 6
+    },
+    {
+      "essence": "stable",
+      "count": 2
+    }
+  ],
+  "mana_cost": 24,
+  "power_per_tick": 0,
+  "duration": 160,
+  "results": [
+    {
+      "item": "archessential:conductive_mithril_ingot",
+      "count": 1
+    }
+  ]
+}

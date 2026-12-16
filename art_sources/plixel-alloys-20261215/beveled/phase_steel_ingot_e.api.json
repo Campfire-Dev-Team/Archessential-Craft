@@ -1,0 +1,204 @@
+{
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "v1-5-pruned-emaonly-fp16.safetensors"
+    },
+    "_meta": {
+      "title": "SD 1.5 底模"
+    }
+  },
+  "9": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": [
+        "4",
+        0
+      ],
+      "clip": [
+        "4",
+        1
+      ],
+      "lora_name": "Plixel-SD-1.5.safetensors",
+      "strength_model": 0.9,
+      "strength_clip": 0.9
+    },
+    "_meta": {
+      "title": "Plixel Minecraft LoRA"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "9",
+        1
+      ],
+      "text": "minecraft inventory item texture, one solid forged STEEL INGOT, cool gunmetal grey steel bar, broad smooth flat metal top, chamfered rectangular corners, narrow silvery reflected highlight on upper left, darker blue grey front face, subtle violet steel undertone, metallic finish, crisp pixel art clusters, centered isolated on white background"
+    },
+    "_meta": {
+      "title": "素材描述 / Prompt"
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "9",
+        1
+      ],
+      "text": "gemstone, gem, crystal, rock, ore, jewel, translucent, glowing, luminous, magic aura, liquid, rounded blob, nugget, coins, pile, objects, photorealism, 3d render, text, watermark, blurry, smooth gradient, soft shading"
+    },
+    "_meta": {
+      "title": "排除照片与立体渲染"
+    }
+  },
+  "3": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "9",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "14",
+        0
+      ],
+      "seed": 120152,
+      "steps": 24,
+      "cfg": 7.0,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.35
+    },
+    "_meta": {
+      "title": "生成候选 / Sampling"
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "3",
+        0
+      ],
+      "vae": [
+        "4",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "解码原图"
+    }
+  },
+  "13": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "8",
+        0
+      ],
+      "filename_prefix": "archessential/alloys/phase_steel_ingot_e_draft"
+    },
+    "_meta": {
+      "title": "保留原始候选 / Save draft"
+    }
+  },
+  "10": {
+    "class_type": "ArchessentialPrepareTexture",
+    "inputs": {
+      "image": [
+        "8",
+        0
+      ],
+      "asset_type": "item",
+      "size": 16,
+      "colors": 12,
+      "background": "white",
+      "tolerance": 36,
+      "padding": 1,
+      "resize": "box",
+      "reference_mask": [
+        "1",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "限色并恢复原始透明轮廓"
+    }
+  },
+  "11": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "archessential/alloys/phase_steel_ingot_e_texture"
+    },
+    "_meta": {
+      "title": "保存 16×16 RGBA / Save texture"
+    }
+  },
+  "12": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "10",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "棋盘预览 / Alpha preview"
+    }
+  },
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "beveled_phase_steel_ingot_guide.png"
+    },
+    "_meta": {
+      "title": "16×16 透明轮廓参考"
+    }
+  },
+  "2": {
+    "class_type": "ArchessentialReferenceGuide",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "mask": [
+        "1",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "像素参考放大并铺白底"
+    }
+  },
+  "14": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "2",
+        0
+      ],
+      "vae": [
+        "4",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "编码参考图"
+    }
+  }
+}

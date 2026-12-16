@@ -1,0 +1,1 @@
+{"name":"魔法透镜","icon":"archessential:magic_lens","category":"archessential:basics","pages":[{"type":"patchouli:text","text":"右键使用魔法透镜，可得知当前区块的魔力高于、低于或等于标准值。透镜不会显示具体数值。"},{"type":"patchouli:crafting","recipe":"archessential:magic_lens"}]}

@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:charcoal",
+  "aspects": {
+    "elements": {
+      "fire": 3,
+      "earth": 1
+    },
+    "qualities": {
+      "stable": 2
+    }
+  }
+}

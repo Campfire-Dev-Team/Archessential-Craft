@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:snowball",
+  "aspects": {
+    "elements": {
+      "water": 4
+    },
+    "qualities": {}
+  }
+}

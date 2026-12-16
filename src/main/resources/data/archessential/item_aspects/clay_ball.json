@@ -1,0 +1,12 @@
+{
+  "item": "minecraft:clay_ball",
+  "aspects": {
+    "elements": {
+      "earth": 2,
+      "water": 2
+    },
+    "qualities": {
+      "stable": 1
+    }
+  }
+}

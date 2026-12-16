@@ -1,0 +1,1 @@
+{"name":"秘银","icon":"archessential:raw_mithril","category":"archessential:basics","pages":[{"type":"patchouli:text","text":"秘银矿石生成于深板岩层，需要钻石级镐。挖掘掉落 1～2 个粗秘银，时运可增加数量；精准采集可保留矿石。"},{"type":"patchouli:blasting","recipe":"archessential:mithril_ingot_from_blasting","text":"粗秘银只能在高炉中炼成秘银锭。"}]}

@@ -1,0 +1,15 @@
+{
+  "name": "密封元质蒸馏器",
+  "icon": "archessential:essence_distiller",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把原料放入左侧上槽、原版燃料放下槽、玻璃瓶放入装瓶槽。蒸馏器按熔炉燃烧时间工作；熔岩桶消耗后留空桶。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "选择A自动导出库存最多的元质，1至7依次对应水火土风与活素流素定素。装瓶取一份，连续装瓶用于自动化。"
+    }
+  ]
+}

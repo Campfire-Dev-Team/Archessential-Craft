@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BGB",
+    "PPP",
+    "P P"
+  ],
+  "key": {
+    "B": { "item": "minecraft:book" },
+    "G": { "item": "minecraft:glass_pane" },
+    "P": { "item": "minecraft:spruce_planks" }
+  },
+  "result": { "item": "archessential:research_table" }
+}

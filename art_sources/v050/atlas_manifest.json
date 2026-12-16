@@ -1,0 +1,114 @@
+{
+  "mithril_ingot": {
+    "x": 0,
+    "y": 0
+  },
+  "conductive_mithril_ingot": {
+    "x": 16,
+    "y": 0
+  },
+  "phase_steel_ingot": {
+    "x": 32,
+    "y": 0
+  },
+  "ember_brass_ingot": {
+    "x": 48,
+    "y": 0
+  },
+  "raw_mithril": {
+    "x": 64,
+    "y": 0
+  },
+  "magic_lens": {
+    "x": 80,
+    "y": 0
+  },
+  "research_notes": {
+    "x": 96,
+    "y": 0
+  },
+  "inert_slag": {
+    "x": 112,
+    "y": 0
+  },
+  "restoration_elixir": {
+    "x": 0,
+    "y": 16
+  },
+  "spellward_elixir": {
+    "x": 16,
+    "y": 16
+  },
+  "cleansing_elixir": {
+    "x": 32,
+    "y": 16
+  },
+  "salamander_elixir": {
+    "x": 48,
+    "y": 16
+  },
+  "windwalking_elixir": {
+    "x": 64,
+    "y": 16
+  },
+  "empowerment_elixir": {
+    "x": 80,
+    "y": 16
+  },
+  "spirit_sight_elixir": {
+    "x": 96,
+    "y": 16
+  },
+  "alchemical_cocktail": {
+    "x": 112,
+    "y": 16
+  },
+  "essence_bottle": {
+    "x": 0,
+    "y": 32
+  },
+  "essence_bottle_content": {
+    "x": 16,
+    "y": 32
+  },
+  "essence_residue": {
+    "x": 32,
+    "y": 32
+  },
+  "machine_front": {
+    "x": 48,
+    "y": 32
+  },
+  "machine_active": {
+    "x": 64,
+    "y": 32
+  },
+  "machine_top": {
+    "x": 80,
+    "y": 32
+  },
+  "machine_vent": {
+    "x": 96,
+    "y": 32
+  },
+  "machine_copper": {
+    "x": 112,
+    "y": 32
+  },
+  "crucible_iron": {
+    "x": 0,
+    "y": 48
+  },
+  "crucible_rim": {
+    "x": 16,
+    "y": 48
+  },
+  "crucible_liquid": {
+    "x": 32,
+    "y": 48
+  },
+  "deepslate_mithril_ore": {
+    "x": 48,
+    "y": 48
+  }
+}

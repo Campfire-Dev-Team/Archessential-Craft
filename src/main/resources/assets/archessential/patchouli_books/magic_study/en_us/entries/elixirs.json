@@ -1,0 +1,15 @@
+{
+  "name": "Alchemical Elixirs",
+  "icon": "archessential:restoration_elixir",
+  "category": "archessential:alchemy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Craft base elixirs in the furnace with reagents, aspects, an empty bottle and a water bucket. The bucket is returned; the bottle holds the elixir. Restoration restores 35% maximum mana on a 12-second cooldown. Cleansing removes one harmful effect and costs three food points."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Ward reduces spell damage by 30% for 8s. Salamander includes vanilla Fire Resistance, prevents ignition and improves lava movement/vision for 60s. Windwalking gives speed, jump and fall protection for 30s. Empowerment gives +25% spell power and -25% cooldown for 12s. Spirit sight highlights ores/chests within 24 blocks and grants night vision and blindness/darkness immunity for 180s."
+    }
+  ]
+}

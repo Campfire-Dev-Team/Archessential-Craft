@@ -1,0 +1,51 @@
+{
+  "type": "archessential:alchemy",
+  "station": "furnace",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:magma_cream"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:blaze_powder"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:glass_bottle"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:water_bucket"
+      },
+      "count": 1
+    },
+    {
+      "essence": "fire",
+      "count": 6
+    },
+    {
+      "essence": "stable",
+      "count": 4
+    }
+  ],
+  "mana_cost": 20,
+  "power_per_tick": 0,
+  "duration": 120,
+  "results": [
+    {
+      "item": "archessential:salamander_elixir",
+      "count": 1
+    },
+    {
+      "item": "minecraft:bucket",
+      "count": 1
+    }
+  ]
+}
