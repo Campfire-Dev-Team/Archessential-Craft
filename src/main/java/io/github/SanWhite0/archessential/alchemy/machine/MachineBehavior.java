@@ -27,6 +27,23 @@ public interface MachineBehavior {
         return true;
     }
 
+    /** Refunds a paused job's reserved resources; only recipe machines normally have a job. */
+    default void cancel(AlchemyMachineEntity machine) {
+        MachineJob job = machine.getJob();
+        if (job == null) return;
+        for (int i = 0; i < 7; i++) machine.aspects[i] += job.aspects[i];
+        machine.mana += job.mana;
+        machine.setJob(null);
+        machine.progress = 0;
+        machine.duration = 0;
+        machine.setChanged();
+    }
+
+    /** Bottle export; only the distiller overrides it. */
+    default boolean exportBottle(AlchemyMachineEntity machine) {
+        return false;
+    }
+
     static MachineBehavior of(MachineKind kind) {
         return switch (kind) {
             case CRUCIBLE -> new CrucibleBehavior();

@@ -8,7 +8,7 @@
 
 第一轮候选顶部偏尖，第二轮缺少清楚的面分界，均保留作过程记录。采用第三轮 `beveled` 的 e 版本（denoise 0.35）；f 版本重绘强度更高，部分颜色偏离材料预期，未采用。亮边分隔平整顶面和较暗侧面，使外观符合锻造/铸造的实心金属锭。导魔秘银是银青金属，镇相钢是冷灰钢，熔心黄铜是黄铜金；没有透明晶体或自发光效果。
 
-底模 `v1-5-pruned-emaonly-fp16.safetensors`，LoRA `Plixel-SD-1.5.safetensors`，LoRA 强度 0.9，采样器 DPM++ 2M / Karras，24 步，CFG 7。种子分别为 120151、120152、120153。完整正负提示词、参考色板、实际提交图和执行历史均存于上层 `art/plixel-alloys-20261215/`。
+底模 `v1-5-pruned-emaonly-fp16.safetensors`，LoRA `Plixel-SD-1.5.safetensors`，LoRA 强度 0.9，采样器 DPM++ 2M / Karras，24 步，CFG 7。种子分别为 120151、120152、120153。完整正负提示词、参考色板、实际提交图和执行历史均存于 `art_sources/plixel-alloys-20261215/`。
 
 ## 文件
 

@@ -1,6 +1,7 @@
 package io.github.SanWhite0.archessential.alchemy;
 
 import io.github.SanWhite0.archessential.alchemy.machine.MachineBehavior;
+import io.github.SanWhite0.archessential.alchemy.machine.MachineJob;
 import io.github.SanWhite0.archessential.magic.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
@@ -51,7 +52,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     public final int[] aspects = new int[7];
     public int mana, progress, duration, burn, turbulence, selected = -1, status;
     public boolean enabled = true, licensed, drainAll;
-    private Job job;
+    private MachineJob job;
     private final MachineBehavior behavior;
     private final Map<Direction, LazyOptional<IItemHandler>> sided = new EnumMap<>(Direction.class);
     private LazyOptional<IItemHandler> all = LazyOptional.of(() -> inventory);
@@ -138,150 +139,30 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         updateActive(status == 2);
     }
 
-    /** Temporary entry point for recipe-machine behaviors until manufacturing moves out of this class. */
-    public void manufactureStep() {
-        manufacture();
-    }
-
     public int reservedMana() {
         return job == null ? 0 : job.mana;
     }
-    private List<ItemStack> inputs() {
-        List<ItemStack> list = new ArrayList<>();
-        for (int i : INPUTS) list.add(inventory.getStackInSlot(i));
-        return list;
+
+    /** Job state stays on the entity so saves and behavior classes share one source of truth. */
+    public MachineJob getJob() {
+        return job;
     }
-    private void manufacture() {
-        if (job == null) {
-            String station = kind() == MachineKind.MIXER ? "mixer" : "furnace";
-            for (AlchemyRecipe recipe : level.getRecipeManager().getAllRecipesFor(AlchemyContent.RECIPE_TYPE.get()).stream()
-                    .sorted(Comparator.comparing(r -> r.id.toString())).toList()) {
-                if (!recipe.station.equals(station)) continue;
-                int[] consumed = recipe.consumption(inputs());
-                if (consumed == null) continue;
-                if (!recipe.catalyst.isEmpty() && !recipe.catalyst.test(inventory.getStackInSlot(CATALYST))) continue;
-                int[] use = new int[SLOTS];
-                for(int i=0;i<INPUTS.length;i++) use[INPUTS[i]]=consumed[i];
-                if (recipe.consumeCatalyst) use[CATALYST] = 1;
-                int[] cost = recipe.aspects.clone();
-                int magic = recipe.mana;
-                List<ItemStack> results = new ArrayList<>(recipe.outputs.stream().map(ItemStack::copy).toList());
-                ItemStack catalyst = inventory.getStackInSlot(CATALYST);
-                if (kind() == MachineKind.FURNACE && results.get(0).getItem() instanceof ElixirItem) {
-                    if (catalyst.is(Items.SUGAR)) {
-                        int bottleSlot = -1;
-                        for (int i : INPUTS) if (inventory.getStackInSlot(i).is(Items.GLASS_BOTTLE)
-                                && inventory.getStackInSlot(i).getCount() > use[i]) { bottleSlot=i; break; }
-                        if (bottleSlot < 0) { status=3; continue; }
-                        use[bottleSlot]++; use[CATALYST]=1; cost[5]+=4; magic+=10;
-                        results.set(0,results.get(0).copyWithCount(results.get(0).getCount()*2));
-                    } else if (catalyst.is(Items.REDSTONE) || catalyst.is(Items.GLOWSTONE_DUST)) {
-                        boolean potency = catalyst.is(Items.GLOWSTONE_DUST);
-                        use[CATALYST]=1; cost[6]+=potency?8:4; magic+=10;
-                        results.set(0,ElixirFormulation.refine(results.get(0),potency));
-                    }
-                }
-                if (mana < magic) { status = 6; continue; }
-                int[] materialUse = new int[INPUTS.length];
-                for(int i=0;i<INPUTS.length;i++) materialUse[i]=use[INPUTS[i]];
-                var payment=BottledIngredients.plan(inputs(),materialUse,cost);
-                if(payment==null) { status=6; continue; }
-                for(int i=0;i<INPUTS.length;i++) use[INPUTS[i]]=payment.use()[i];
-                results.addAll(payment.returns());
-                if (!canOutput(results)) { status = 4; continue; }
-                job = new Job(recipe.id.toString(), recipe.raw, new int[7], magic, recipe.power, recipe.duration, use, results);
-                reserve(); break;
-            }
-            if (job == null && kind() == MachineKind.MIXER) {
-                PotionMixing.Mix mix = PotionMixing.mix(inputs());
-                int emptySlot=-1;
-                if (mix != null) for(int i : INPUTS) if(inventory.getStackInSlot(i).is(Items.GLASS_BOTTLE)) { emptySlot=i; break; }
-                if (mix != null && emptySlot>=0) {
-                    List<ItemStack> results = new ArrayList<>();
-                    results.add(mix.output());
-                    int bottles = 0;
-                    for (int i = 0; i < INPUTS.length; i++) if (mix.used()[i] > 0 && inventory.getStackInSlot(INPUTS[i]).getItem() instanceof PotionItem) bottles++;
-                    results.add(new ItemStack(Items.GLASS_BOTTLE, bottles));
-                    // The fresh output container occupies one bottle. Dragon's breath returns its own bottle.
-                    for (int i = 0; i < INPUTS.length; i++) if (mix.used()[i] > 0 && inventory.getStackInSlot(INPUTS[i]).is(Items.DRAGON_BREATH))
-                        results.add(new ItemStack(Items.GLASS_BOTTLE));
-                    if (mana >= 10 && canOutput(results)) {
-                        int[] use=new int[SLOTS];
-                        for(int i=0;i<INPUTS.length;i++) use[INPUTS[i]]=mix.used()[i];
-                        use[emptySlot]++;
-                        job = new Job("", "", new int[7], 10, 0, 100, use, results); reserve();
-                    }
-                }
-            }
-            if (job == null) { if (status == 0) status = 3; return; }
-        }
-        if (!job.recipe.isEmpty()) {
-            var current = level.getRecipeManager().byKey(ResourceLocation.parse(job.recipe)).orElse(null);
-            if (!(current instanceof AlchemyRecipe r) || !r.raw.equals(job.fingerprint)) { cancel(); status = 10; return; }
-        }
-        if (mana < job.power) { status = 6; return; }
-        duration = job.duration;
-        if (progress < duration) { mana -= job.power; progress++; }
-        if (progress >= duration) {
-            if (!canOutput(job.results)) { status = 4; return; }
-            for (int i = 0; i < SLOTS; i++) {
-                if (inventory.getStackInSlot(i).getCount() < job.use[i]) { cancel(); status = 10; return; }
-            }
-            Job completed = job;
-            job = null;
-            for (int i = 0; i < SLOTS; i++) if (completed.use[i] > 0) inventory.getStackInSlot(i).shrink(completed.use[i]);
-            output(completed.results);
-            progress = 0; duration = 0;
-        }
-        status = 2;
+
+    public void setJob(MachineJob job) {
+        this.job = job;
     }
-    private void reserve() {
-        mana -= job.mana; progress = 0;
-    }
+
     public void cancel() {
-        if (job == null) return;
-        for (int i = 0; i < 7; i++) aspects[i] += job.aspects[i];
-        mana += job.mana; job = null; progress = 0; duration = 0; setChanged();
+        behavior.cancel(this);
     }
-    public boolean canOutput(List<ItemStack> output) { return outputPlan(output) != null; }
-    private ItemStack[] outputPlan(List<ItemStack> items) {
-        ItemStack[] stacks = new ItemStack[OUTPUTS.length];
-        for (int i = 0; i < stacks.length; i++) stacks[i] = inventory.getStackInSlot(OUTPUTS[i]).copy();
-        for (ItemStack item : items) {
-            ItemStack rest = item.copy();
-            for (int i = 0; i < stacks.length && !rest.isEmpty(); i++) {
-                ItemStack existing = stacks[i];
-                if (!existing.isEmpty() && ItemStack.isSameItemSameTags(existing, rest)) {
-                    int n = Math.min(rest.getCount(), existing.getMaxStackSize() - existing.getCount());
-                    existing.grow(n); rest.shrink(n);
-                }
-            }
-            for (int i = 0; i < stacks.length && !rest.isEmpty(); i++) if (stacks[i].isEmpty()) {
-                int n = Math.min(rest.getCount(), rest.getMaxStackSize());
-                stacks[i] = rest.copyWithCount(n); rest.shrink(n);
-            }
-            if (!rest.isEmpty()) return null;
-        }
-        return stacks;
-    }
-    public boolean output(List<ItemStack> items) {
-        ItemStack[] plan = outputPlan(items);
-        if (plan == null) return false;
-        for (int i = 0; i < plan.length; i++) inventory.setStackInSlot(OUTPUTS[i], plan[i]);
-        return true;
-    }
+
     public int largestAspect() {
         int max = -1;
         for (int i = 0; i < 7; i++) if (aspects[i] > 0 && (max < 0 || aspects[i] > aspects[max])) max = i;
         return max;
     }
     public boolean exportBottle() {
-        if (job != null && job.use[BOTTLES] > 0) return false;
-        int type = kind() == MachineKind.CRUCIBLE || selected < 0 ? largestAspect() : selected;
-        if (type < 0 || aspects[type] == 0 || !inventory.getStackInSlot(BOTTLES).is(Items.GLASS_BOTTLE)) return false;
-        int amount = Math.min(16, aspects[type]);
-        if (!output(List.of(Essences.bottle(type, amount)))) return false;
-        aspects[type] -= amount; inventory.getStackInSlot(BOTTLES).shrink(1); setChanged(); return true;
+        return behavior.exportBottle(this);
     }
     public boolean charge(ServerPlayer player) {
         int reserved = job == null ? 0 : job.mana;
@@ -330,32 +211,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         turbulence = Math.max(0,tag.getInt("Turbulence"));
         selected = Math.max(-1,Math.min(6,tag.getInt("Selected")));
         enabled = !tag.contains("Enabled") || tag.getBoolean("Enabled"); licensed = tag.getBoolean("Licensed"); drainAll = tag.getBoolean("DrainAll");
-        job = tag.contains("Job", 10) ? Job.load(tag.getCompound("Job")) : null;
+        job = tag.contains("Job", 10) ? MachineJob.load(tag.getCompound("Job")) : null;
         if(tag.getInt("Schema")<2 && job!=null) cancel();
-    }
-    private static final class Job {
-        final String recipe, fingerprint;
-        final int[] aspects, use;
-        final int mana, power, duration;
-        final List<ItemStack> results;
-        Job(String recipe, String fingerprint, int[] aspects, int mana, int power, int duration, int[] use, List<ItemStack> results) {
-            this.recipe = recipe; this.fingerprint = fingerprint; this.aspects = aspects;
-            this.mana = mana; this.power = power; this.duration = duration; this.use = use;
-            this.results = results.stream().map(ItemStack::copy).toList();
-        }
-        CompoundTag save() {
-            CompoundTag tag = new CompoundTag(); tag.putString("Recipe",recipe); tag.putString("Fingerprint",fingerprint);
-            tag.putIntArray("Aspects",aspects); tag.putIntArray("Use",use); tag.putInt("Mana",mana); tag.putInt("Power",power); tag.putInt("Duration",duration);
-            ListTag list = new ListTag(); results.forEach(item -> list.add(item.save(new CompoundTag()))); tag.put("Results",list);
-            return tag;
-        }
-        static Job load(CompoundTag tag) {
-            int[] use = Arrays.copyOf(tag.getIntArray("Use"), SLOTS);
-            List<ItemStack> results = new ArrayList<>();
-            ListTag list = tag.getList("Results",10);
-            for (int i = 0; i < list.size(); i++) results.add(ItemStack.of(list.getCompound(i)));
-            return new Job(tag.getString("Recipe"), tag.getString("Fingerprint"), Essences.load(tag,"Aspects"),
-                    Math.max(0,tag.getInt("Mana")), Math.max(0,tag.getInt("Power")), Math.max(1,tag.getInt("Duration")), use, results);
-        }
     }
 }
