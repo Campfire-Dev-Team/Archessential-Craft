@@ -40,11 +40,11 @@ GitHub Actions 的 `CI` 工作流在 `main` 推送、Pull Request、`v*` 标签�
 .\gradlew17.ps1 runServer
 ```
 
-构建产物位于 `build/libs`。本地 JDK、Gradle 缓存和下载的 MDK 压缩包不纳入 Git；客户端视觉测试使用隔离的 `run-visual` 文件夹，服务端及自动测试使用各自运行目录。
+构建产物位于 `build/libs`。本地 JDK、Gradle 缓存和运行目录不纳入 Git；客户端视觉测试使用隔离的 `run-visual` 文件夹，服务端及自动测试使用各自运行目录。
 
 ## 基础学与美术需求
 
-新增内容的分类与后续需求见 [基础学实现与美术需求](docs/基础学实现与美术需求.md)。Aseprite 与 Blockbench 源文件副本在 `art_sources/v050`，三种合金源文件在 `art_sources/plixel-alloys-20261215`，导出资源已接入工程。旧 `generate_basic_textures.py` 属于早期草稿工具，不应覆盖已经审核的素材；研究台和魔力 HUD 仍待单独重做。
+新增内容的分类与后续需求见 [基础学实现与美术需求](docs/基础学实现与美术需求.md)。Aseprite 与 Blockbench 源文件副本在 `art_sources/v050`，三种合金源文件在 `art_sources/plixel-alloys-20261215`，导出资源已接入工程。需要从源文件重新导出贴图时使用 `tools/export_reviewed_art_v050.py`，不要用一次性脚本直接覆盖已验收素材；研究台和魔力 HUD 仍待单独重做。
 
 魔法透镜右键报告当前区块魔力相对标准值的高低；左上角魔力条的固定长度显示当前值与上限。不同区块的魔力值由世界种子、维度和区块坐标稳定生成。默认区块魔力 0、50、75、100、125、150、200 对应每秒回复 5、8、9、10、15、20、30 点；服务器可在 `archessential-server.toml` 调整。秘银矿在主世界深板岩层生成，钻石级镐挖掘掉落 1～2 个粗秘银，粗秘银仅能在高炉熔炼。魔法研习手册以书、纸、羽毛和紫水晶碎片合成。
 
