@@ -29,7 +29,7 @@ GitHub Actions 的 `CI` 工作流在 `main` 推送、Pull Request、`v*` 标签�
 
 通用命令为 `gradlew.bat build runGameTestServer`（Windows）或 `bash gradlew build runGameTestServer`（Linux/macOS）。
 
-项目代码采用 [MIT 许可](LICENSE)，构建 JAR 内包含许可文本。第三方组件与素材遵循各自许可，详见 [美术来源](src/main/resources/ART_CREDITS.txt)；`LICENSE.txt` 保留原 Forge MDK 的许可说明。
+项目代码采用 [MIT 许可](LICENSE)，构建 JAR 内包含许可文本。第三方组件与素材遵循各自许可，详见 [美术来源](src/main/resources/ART_CREDITS.txt)。
 
 ## 构建命令（PowerShell）
 
