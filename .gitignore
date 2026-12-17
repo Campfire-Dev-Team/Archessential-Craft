@@ -1,11 +1,3 @@
-# eclipse
-bin
-*.launch
-.settings
-.metadata
-.classpath
-.project
-
 # idea
 out
 *.ipr
@@ -17,27 +9,23 @@ out
 build
 .gradle
 
-# other
-eclipse
+# local runs and logs
 run
 run-visual/
 run-gametest/
 run-data/
 run-server/
-mcmodsrepo/
-__pycache__/
-*.pyc
-.env
-.env.*
-.mcp-tools/
-*.safetensors
-*.ckpt
 *.log
-.toolchains/
-.gradle-home/
-forge-*-mdk.zip
 setup-build.log
 run-client.log
 
-# Files from Forge MDK
-forge*changelog.txt
+# local tooling and secrets
+.env
+.env.*
+.mcp-tools/
+.toolchains/
+.gradle-home/
+__pycache__/
+*.pyc
+*.safetensors
+*.ckpt
