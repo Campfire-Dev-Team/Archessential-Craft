@@ -195,11 +195,16 @@ public final class AlchemyGameTests {
         p.getAbilities().instabuild=false;
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.APPLE,2));
         m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(m.inventory.getStackInSlot(0).isEmpty()&&p.getMainHandItem().getCount()==2,"Crucible rejects interaction without heat");
+        h.setBlock(new BlockPos(2,1,2),Blocks.CAMPFIRE.defaultBlockState());
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(m.inventory.getStackInSlot(0).is(Items.APPLE)&&p.getMainHandItem().getCount()==1,"Right-click inserts one item");
         h.assertTrue(m.createMenu(1,p.getInventory(),p)==null,"Crucible never opens a GUI");
         m.aspects[0]=4;p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.GLASS_BOTTLE));
         m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(Essences.type(p.getMainHandItem())==0&&Essences.amount(p.getMainHandItem())==4&&m.aspects[0]==0,"Right-click bottles exact amount");
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
+        h.assertTrue(m.inventory.getStackInSlot(0).isEmpty()&&m.aspects[0]==2&&m.aspects[2]==1&&m.aspects[4]==3&&m.aspects[5]==1,"Lit campfire heats the crucible");
         h.succeed();
     }
     @GameTest(template="alchemy_test") public static void vanillaFuelContainerAndBurnTime(GameTestHelper h) {

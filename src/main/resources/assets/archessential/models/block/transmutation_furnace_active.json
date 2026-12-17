@@ -3,6 +3,7 @@
 	"credit": "Made with Blockbench",
 	"parent": "minecraft:block/block",
 	"textures": {
+		"particle": "archessential:block/machine_vent",
 		"0": "archessential:block/machine_vent",
 		"1": "archessential:block/machine_active",
 		"2": "archessential:block/machine_top"

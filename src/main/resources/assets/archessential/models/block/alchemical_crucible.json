@@ -3,6 +3,7 @@
 	"credit": "Made with Blockbench",
 	"parent": "minecraft:block/block",
 	"textures": {
+		"particle": "archessential:block/crucible_iron",
 		"0": "archessential:block/crucible_iron",
 		"1": "archessential:block/crucible_rim"
 	},
