@@ -118,6 +118,7 @@
   "message.archessential.crucible_empty": "坩埚中还没有可装瓶的元质",
   "message.archessential.crucible_bottled": "已装瓶：%s × %s",
   "message.archessential.crucible_busy": "坩埚中已有一份原料",
+  "message.archessential.crucible_no_heat": "没有加热源！（可用加热源：火、灵魂火、营火、灵魂营火、熔岩、岩浆块）",
   "message.archessential.crucible_added": "已投入一份原料；下方热源会分解它",
   "message.archessential.crucible_hint": "持原料右键投入 · 持玻璃瓶取出 · 潜行空手取回原料",
   "item.archessential.residue_contents": "凝结%s元质（%s点）",

@@ -5,6 +5,7 @@ import io.github.SanWhite0.archessential.alchemy.AlchemyMachineEntity;
 import io.github.SanWhite0.archessential.alchemy.Essences;
 import io.github.SanWhite0.archessential.magic.AspectVector;
 import io.github.SanWhite0.archessential.magic.ItemAspectData;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +39,11 @@ final class CrucibleBehavior implements MachineBehavior {
 
     @Override
     public InteractionResult use(AlchemyMachineEntity machine, ServerPlayer player, InteractionHand hand) {
+        if (!isHeatSource(machine.getLevel().getBlockState(machine.getBlockPos().below()))) {
+            player.displayClientMessage(Component.translatable("message.archessential.crucible_no_heat")
+                    .withStyle(ChatFormatting.RED), true);
+            return InteractionResult.CONSUME;
+        }
         ItemStack held = player.getItemInHand(hand);
         if (held.is(Items.GLASS_BOTTLE)) {
             int type = machine.largestAspect();
@@ -81,8 +87,7 @@ final class CrucibleBehavior implements MachineBehavior {
     public void process(AlchemyMachineEntity machine) {
         Level level = machine.getLevel();
         BlockState source = level.getBlockState(machine.getBlockPos().below());
-        boolean heated = source.is(AlchemyMachineEntity.HEAT)
-                && (!source.hasProperty(BlockStateProperties.LIT) || source.getValue(BlockStateProperties.LIT));
+        boolean heated = isHeatSource(source);
         boolean strong = heated && AlchemyConfig.HOT_SOURCES.get().contains(
                 ForgeRegistries.BLOCKS.getKey(source.getBlock()).toString());
         machine.turbulence = Math.max(0, machine.turbulence
@@ -115,6 +120,11 @@ final class CrucibleBehavior implements MachineBehavior {
             for (int i = 0; i < 7; i++) machine.aspects[i] += result[i];
             machine.progress = 0;
         }
+    }
+
+    private static boolean isHeatSource(BlockState source) {
+        return source.is(AlchemyMachineEntity.HEAT)
+                && (!source.hasProperty(BlockStateProperties.LIT) || source.getValue(BlockStateProperties.LIT));
     }
 
     private void accident(AlchemyMachineEntity machine) {

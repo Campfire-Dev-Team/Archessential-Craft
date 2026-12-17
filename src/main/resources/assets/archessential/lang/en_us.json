@@ -118,6 +118,7 @@
   "message.archessential.crucible_empty": "No essence is ready to bottle",
   "message.archessential.crucible_bottled": "Bottled: %s x %s",
   "message.archessential.crucible_busy": "A material is already processing",
+  "message.archessential.crucible_no_heat": "No heat source! (Usable heat sources: fire, soul fire, campfire, soul campfire, lava, magma block)",
   "message.archessential.crucible_added": "One material added. Supply heat beneath the crucible.",
   "message.archessential.crucible_hint": "Use material to insert, bottle to collect; sneak empty-handed to retrieve input",
   "item.archessential.residue_contents": "Condensed %s Essence (%s units)",
