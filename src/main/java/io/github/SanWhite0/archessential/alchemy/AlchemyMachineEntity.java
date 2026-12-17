@@ -1,5 +1,6 @@
 package io.github.SanWhite0.archessential.alchemy;
 
+import io.github.SanWhite0.archessential.alchemy.machine.MachineBehavior;
 import io.github.SanWhite0.archessential.magic.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
@@ -9,7 +10,6 @@ import net.minecraft.server.level.*;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.*;
-import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
@@ -18,8 +18,6 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.capabilities.*;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.common.ForgeHooks;
@@ -54,6 +52,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     public int mana, progress, duration, burn, turbulence, selected = -1, status;
     public boolean enabled = true, licensed, drainAll;
     private Job job;
+    private final MachineBehavior behavior;
     private final Map<Direction, LazyOptional<IItemHandler>> sided = new EnumMap<>(Direction.class);
     private LazyOptional<IItemHandler> all = LazyOptional.of(() -> inventory);
     private LazyOptional<ManaPort> manaPort = LazyOptional.of(this::makeManaPort);
@@ -73,6 +72,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
 
     public AlchemyMachineEntity(BlockPos pos, BlockState state) {
         super(AlchemyContent.ENTITY.get(), pos, state);
+        behavior = MachineBehavior.of(kind());
         for (Direction side : Direction.values()) sided.put(side, LazyOptional.of(() -> new SidedInventory(side)));
     }
     public MachineKind kind() { return ((AlchemyMachineBlock)getBlockState().getBlock()).kind; }
@@ -111,30 +111,14 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     private void serverTick() {
         status = 0;
         if (burn > 0) burn--;
-        if(kind()==MachineKind.DISTILLER) {
-            for(int slot:new int[]{1,2,3,4,5,12,13,14,15,16,17}) {
-                ItemStack legacy=inventory.getStackInSlot(slot);
-                if(!legacy.isEmpty() && output(List.of(legacy.copy()))) inventory.setStackInSlot(slot,ItemStack.EMPTY);
-            }
-        }
-        if (level.getGameTime() % 20 == 0 && kind() != MachineKind.CRUCIBLE && kind() != MachineKind.DISTILLER) {
-            int ambient = ManaSystem.chunkMana(level, worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
-            int max = Math.max(0, AlchemyConfig.MANA_CAPACITY.get() - (job == null ? 0 : job.mana));
-            mana = Math.min(max, mana + Math.max(1, ambient / 100));
-        }
-        // Bottled essences are ingredients in the furnace/mixer, never an invisible input cache.
-        if (kind()==MachineKind.FURNACE || kind()==MachineKind.MIXER) {
-            for(int i=0;i<7;i++) if(aspects[i]>0 && output(List.of(Essences.residue(i,Math.min(16,aspects[i]))))) aspects[i]-=Math.min(16,aspects[i]);
-        }
-        if (drainAll && kind()==MachineKind.DISTILLER) exportBottle();
-        if (kind() != MachineKind.CRUCIBLE && (!enabled || level.hasNeighborSignal(worldPosition))) {
+        behavior.preTick(this);
+        if (behavior.pausable() && (!enabled || level.hasNeighborSignal(worldPosition))) {
             status = 1; updateActive(false); setChanged(); return;
         }
         if (!licensed && AlchemyConfig.REQUIRE_RESEARCH.get()) {
             status = 8; updateActive(false); return;
         }
-        if (kind() == MachineKind.CRUCIBLE || kind() == MachineKind.DISTILLER) extract();
-        else manufacture();
+        behavior.process(this);
         updateActive(status == 2);
         if (level.getGameTime() % 20 == 0) level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
         setChanged();
@@ -147,82 +131,20 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     }
 
     public InteractionResult useCrucible(ServerPlayer player, InteractionHand hand) {
-        ItemStack held = player.getItemInHand(hand);
-        if (held.is(Items.GLASS_BOTTLE)) {
-            int type = largestAspect();
-            if (type < 0) { player.displayClientMessage(Component.translatable("message.archessential.crucible_empty"),true); return InteractionResult.CONSUME; }
-            int amount = Math.min(16,aspects[type]);
-            ItemStack bottle = Essences.bottle(type,amount);
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            if (held.isEmpty()) player.setItemInHand(hand,bottle);
-            else if (!player.getInventory().add(bottle)) player.drop(bottle,false);
-            aspects[type] -= amount;
-            player.displayClientMessage(Component.translatable("message.archessential.crucible_bottled",Essences.name(type),amount),true);
-        } else if (held.isEmpty() && player.isShiftKeyDown()) {
-            int slot=0;
-            // Old saves may contain bottles or materials in slots the crucible no longer exposes.
-            while(slot<SLOTS && inventory.getStackInSlot(slot).isEmpty()) slot++;
-            ItemStack returned = slot<SLOTS ? inventory.extractItem(slot,64,false) : ItemStack.EMPTY;
-            if (!returned.isEmpty() && !player.getInventory().add(returned)) player.drop(returned,false);
-        } else if (!held.isEmpty() && ItemAspectData.forItem(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(held.getItem())).isPresent()) {
-            if (!inventory.getStackInSlot(0).isEmpty()) { player.displayClientMessage(Component.translatable("message.archessential.crucible_busy"),true); return InteractionResult.CONSUME; }
-            inventory.setStackInSlot(0,held.copyWithCount(1));
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            player.displayClientMessage(Component.translatable("message.archessential.crucible_added"),true);
-        } else {
-            Component report = Component.translatable("message.archessential.crucible_hint");
-            for (int i=0;i<7;i++) if(aspects[i]>0) report = report.copy().append(" · ").append(Essences.name(i)).append(" "+aspects[i]);
-            player.displayClientMessage(report,true);
-        }
-        updateActive(status==2); setChanged(); return InteractionResult.CONSUME;
+        return behavior.use(this, player, hand);
     }
-    private void extract() {
-        boolean crucible = kind() == MachineKind.CRUCIBLE;
-        boolean heated = false, strong = false;
-        if (crucible) {
-            BlockState source = level.getBlockState(worldPosition.below());
-            heated = source.is(HEAT) && (!source.hasProperty(BlockStateProperties.LIT) || source.getValue(BlockStateProperties.LIT));
-            strong = heated && AlchemyConfig.HOT_SOURCES.get().contains(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(source.getBlock()).toString());
-            turbulence = Math.max(0, turbulence + (strong && !inventory.getStackInSlot(0).isEmpty() ? 1 : -2));
-            if (turbulence >= AlchemyConfig.TURBULENCE.get()) { accident(); return; }
-        } else heated = burn > 0;
-        ItemStack input = inventory.getStackInSlot(0);
-        Optional<AspectVector> vector = input.isEmpty() ? Optional.empty() : ItemAspectData.forItem(
-                net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(input.getItem()));
-        if (vector.isEmpty() || vector.get().isEmpty()) { progress = 0; status = 3; return; }
-        int[] result = Essences.values(vector.get());
-        for (int i = 0; i < 7; i++) if (aspects[i] + result[i] > AlchemyConfig.CAPACITY.get()) { status = 4; return; }
-        if (!crucible && !heated) {
-            ItemStack fuel = inventory.getStackInSlot(FUEL);
-            int value = ForgeHooks.getBurnTime(fuel, RecipeType.SMELTING);
-            ItemStack remainder = fuel.hasCraftingRemainingItem() ? fuel.getCraftingRemainingItem() : ItemStack.EMPTY;
-            if (value > 0) {
-                burn = value; fuel.shrink(1);
-                if (fuel.isEmpty() && !remainder.isEmpty()) inventory.setStackInSlot(FUEL,remainder);
-                heated = true;
-            }
-        }
-        if (!heated) { status = 5; return; }
-        duration = crucible ? AlchemyConfig.CRUCIBLE_TIME.get() : AlchemyConfig.DISTILLER_TIME.get();
-        status = 2;
-        if (++progress >= duration) {
-            input.shrink(1);
-            for (int i = 0; i < 7; i++) aspects[i] += result[i];
-            progress = 0;
-        }
+
+    public void syncActiveState() {
+        updateActive(status == 2);
     }
-    private void accident() {
-        turbulence = 0; progress = 0; status = 9;
-        int i = largestAspect();
-        if (i >= 0) aspects[i] = Math.max(0, aspects[i] - Math.min(4, aspects[i]));
-        if (level instanceof ServerLevel server) {
-            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION, worldPosition.getX()+.5, worldPosition.getY()+1, worldPosition.getZ()+.5, 1, 0,0,0,0);
-            server.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.BLOCKS, .35F, 1.5F);
-            MobEffect[] effects = {MobEffects.MOVEMENT_SLOWDOWN, MobEffects.WEAKNESS, MobEffects.CONFUSION};
-            // Exactly a 3 x 3 x 3 box centered on the crucible, with no block explosion.
-            for (ServerPlayer player : server.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(1)))
-                player.addEffect(new MobEffectInstance(effects[server.random.nextInt(effects.length)], 100));
-        }
+
+    /** Temporary entry point for recipe-machine behaviors until manufacturing moves out of this class. */
+    public void manufactureStep() {
+        manufacture();
+    }
+
+    public int reservedMana() {
+        return job == null ? 0 : job.mana;
     }
     private List<ItemStack> inputs() {
         List<ItemStack> list = new ArrayList<>();
@@ -342,13 +264,13 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         }
         return stacks;
     }
-    private boolean output(List<ItemStack> items) {
+    public boolean output(List<ItemStack> items) {
         ItemStack[] plan = outputPlan(items);
         if (plan == null) return false;
         for (int i = 0; i < plan.length; i++) inventory.setStackInSlot(OUTPUTS[i], plan[i]);
         return true;
     }
-    private int largestAspect() {
+    public int largestAspect() {
         int max = -1;
         for (int i = 0; i < 7; i++) if (aspects[i] > 0 && (max < 0 || aspects[i] > aspects[max])) max = i;
         return max;
