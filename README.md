@@ -16,10 +16,10 @@
 
 ## 远程协作与代码交接
 
-代码仓库：[SanWhite0/Archessential-Craft](https://github.com/SanWhite0/Archessential-Craft)；[CI 运行记录](https://github.com/SanWhite0/Archessential-Craft/actions/workflows/ci.yml)。
+代码仓库：[Campfire-Dev-Team/Archessential-Craft](https://github.com/Campfire-Dev-Team/Archessential-Craft)；[CI 运行记录](https://github.com/Campfire-Dev-Team/Archessential-Craft/actions/workflows/ci.yml)。
 
 ```bash
-git clone https://github.com/SanWhite0/Archessential-Craft.git
+git clone https://github.com/Campfire-Dev-Team/Archessential-Craft.git
 cd Archessential-Craft
 ```
 
