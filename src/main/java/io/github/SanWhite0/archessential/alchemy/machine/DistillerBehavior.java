@@ -6,6 +6,7 @@ import io.github.SanWhite0.archessential.alchemy.Essences;
 import io.github.SanWhite0.archessential.magic.AspectVector;
 import io.github.SanWhite0.archessential.magic.ItemAspectData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -18,9 +19,10 @@ final class DistillerBehavior implements MachineBehavior {
     public void preTick(AlchemyMachineEntity machine) {
         for (int slot : new int[]{1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17}) {
             ItemStack legacy = machine.inventory.getStackInSlot(slot);
-            if (!legacy.isEmpty() && machine.output(List.of(legacy.copy()))) machine.inventory.setStackInSlot(slot, ItemStack.EMPTY);
+            if (!legacy.isEmpty() && MachineOutput.output(machine, List.of(legacy.copy())))
+                machine.inventory.setStackInSlot(slot, ItemStack.EMPTY);
         }
-        if (machine.drainAll) machine.exportBottle();
+        if (machine.drainAll) exportBottle(machine);
     }
 
     @Override
@@ -46,7 +48,8 @@ final class DistillerBehavior implements MachineBehavior {
             if (value > 0) {
                 machine.burn = value;
                 fuel.shrink(1);
-                if (fuel.isEmpty() && !remainder.isEmpty()) machine.inventory.setStackInSlot(AlchemyMachineEntity.FUEL, remainder);
+                if (fuel.isEmpty() && !remainder.isEmpty())
+                    machine.inventory.setStackInSlot(AlchemyMachineEntity.FUEL, remainder);
                 heated = true;
             }
         }
@@ -61,5 +64,20 @@ final class DistillerBehavior implements MachineBehavior {
             for (int i = 0; i < 7; i++) machine.aspects[i] += result[i];
             machine.progress = 0;
         }
+    }
+
+    @Override
+    public boolean exportBottle(AlchemyMachineEntity machine) {
+        MachineJob job = machine.getJob();
+        if (job != null && job.use[AlchemyMachineEntity.BOTTLES] > 0) return false;
+        int type = machine.selected < 0 ? machine.largestAspect() : machine.selected;
+        if (type < 0 || machine.aspects[type] == 0
+                || !machine.inventory.getStackInSlot(AlchemyMachineEntity.BOTTLES).is(Items.GLASS_BOTTLE)) return false;
+        int amount = Math.min(16, machine.aspects[type]);
+        if (!MachineOutput.output(machine, List.of(Essences.bottle(type, amount)))) return false;
+        machine.aspects[type] -= amount;
+        machine.inventory.getStackInSlot(AlchemyMachineEntity.BOTTLES).shrink(1);
+        machine.setChanged();
+        return true;
     }
 }
