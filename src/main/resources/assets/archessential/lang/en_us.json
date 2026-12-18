@@ -28,7 +28,8 @@
   "gui.archessential.cancel": "Cancel",
   "gui.archessential.auto": "Auto",
   "gui.archessential.selection": "Export: %s",
-  "item.archessential.essence_contents": "%s Essence (%s)",
+  "item.archessential.essence_contents": "%s Essence",
+  "tooltip.archessential.essence_amount": "Stored essence: %s",
   "tooltip.archessential.essence": "A regular furnace ingredient; unused essence and empty bottles are returned.",
   "message.archessential.remedy_cooldown": "The restoration elixir is still on cooldown.",
   "message.archessential.research_required": "First learn: %s",
@@ -123,6 +124,6 @@
   "message.archessential.crucible_contaminated": "Undecomposable fluid is mixed in!",
   "message.archessential.crucible_added": "One material added. Supply heat beneath the crucible.",
   "message.archessential.crucible_hint": "Use material to insert, bottle to collect; sneak empty-handed to retrieve input",
-  "item.archessential.residue_contents": "Condensed %s Essence (%s units)",
+  "item.archessential.residue_contents": "Condensed %s Essence",
   "tooltip.archessential.residue": "Hold a glass bottle in the other hand and use to rebottle."
 }

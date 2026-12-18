@@ -24,9 +24,11 @@ public final class EssenceBottleItem extends Item {
     @Override public Component getName(ItemStack stack) {
         int type = Essences.type(stack);
         return type < 0 ? super.getName(stack) : Component.translatable(stack.is(AlchemyContent.ESSENCE_RESIDUE.get()) ? "item.archessential.residue_contents" : "item.archessential.essence_contents",
-                Essences.name(type), Essences.amount(stack));
+                Essences.name(type));
     }
     @Override public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+        if (Essences.type(stack) >= 0)
+            lines.add(Component.translatable("tooltip.archessential.essence_amount", Essences.amount(stack)));
         lines.add(Component.translatable(stack.is(AlchemyContent.ESSENCE_RESIDUE.get()) ? "tooltip.archessential.residue" : "tooltip.archessential.essence"));
     }
 }
