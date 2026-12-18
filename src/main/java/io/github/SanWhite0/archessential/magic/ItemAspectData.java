@@ -3,13 +3,11 @@ package io.github.SanWhite0.archessential.magic;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import io.github.SanWhite0.archessential.ArchessentialCraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.AddReloadListenerEvent;
@@ -18,10 +16,8 @@ import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 
 /** Loads item aspect values from data/<namespace>/item_aspects/*.json. */
 @Mod.EventBusSubscriber(modid = ArchessentialCraft.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -42,21 +38,7 @@ public final class ItemAspectData extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resourceManager,
                          ProfilerFiller profiler) {
-        Map<ResourceLocation, AspectVector> loaded = new HashMap<>();
-        new TreeMap<>(files).forEach((fileId, json) -> {
-            try {
-                JsonObject root = json.getAsJsonObject();
-                ResourceLocation itemId = ResourceLocation.tryParse(GsonHelper.getAsString(root, "item"));
-                if (itemId == null) throw new IllegalArgumentException("Invalid item id");
-                AspectVector vector = AspectJson.parse(GsonHelper.getAsJsonObject(root, "aspects"));
-                if (loaded.put(itemId, vector) != null) {
-                    LOGGER.warn("More than one item aspect entry targets {}; a later entry is used", itemId);
-                }
-            } catch (RuntimeException exception) {
-                LOGGER.error("Failed to load item aspect data from {}: {}", fileId, exception.getMessage());
-            }
-        });
-        VALUES = Map.copyOf(loaded);
+        VALUES = AspectTableLoader.load(files, "item", "item", LOGGER);
         LOGGER.info("Loaded aspect values for {} items", VALUES.size());
     }
 

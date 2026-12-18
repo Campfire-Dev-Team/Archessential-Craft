@@ -3,14 +3,13 @@ package io.github.SanWhite0.archessential.magic;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import io.github.SanWhite0.archessential.ArchessentialCraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -18,10 +17,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 
 /** Loads fluid aspect values from data/<namespace>/fluid_aspects/*.json. Values are per 1000 mB. */
 @Mod.EventBusSubscriber(modid = ArchessentialCraft.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -42,21 +39,7 @@ public final class FluidAspectData extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resourceManager,
                          ProfilerFiller profiler) {
-        Map<ResourceLocation, AspectVector> loaded = new HashMap<>();
-        new TreeMap<>(files).forEach((fileId, json) -> {
-            try {
-                JsonObject root = json.getAsJsonObject();
-                ResourceLocation fluidId = ResourceLocation.tryParse(GsonHelper.getAsString(root, "fluid"));
-                if (fluidId == null) throw new IllegalArgumentException("Invalid fluid id");
-                AspectVector vector = AspectJson.parse(GsonHelper.getAsJsonObject(root, "aspects"));
-                if (loaded.put(fluidId, vector) != null) {
-                    LOGGER.warn("More than one fluid aspect entry targets {}; a later entry is used", fluidId);
-                }
-            } catch (RuntimeException exception) {
-                LOGGER.error("Failed to load fluid aspect data from {}: {}", fileId, exception.getMessage());
-            }
-        });
-        VALUES = Map.copyOf(loaded);
+        VALUES = AspectTableLoader.load(files, "fluid", "fluid", LOGGER);
         LOGGER.info("Loaded aspect values for {} fluids", VALUES.size());
     }
 
@@ -66,6 +49,11 @@ public final class FluidAspectData extends SimpleJsonResourceReloadListener {
 
     public static Optional<AspectVector> forFluid(Fluid fluid) {
         ResourceLocation id = ForgeRegistries.FLUIDS.getKey(fluid);
-        return id == null ? Optional.empty() : forFluid(id);
+        Optional<AspectVector> direct = id == null ? Optional.empty() : forFluid(id);
+        if (direct.isPresent() || !(fluid instanceof FlowingFluid flowing)) return direct;
+        Fluid source = flowing.getSource();
+        if (source == fluid) return Optional.empty();
+        ResourceLocation sourceId = ForgeRegistries.FLUIDS.getKey(source);
+        return sourceId == null ? Optional.empty() : forFluid(sourceId);
     }
 }

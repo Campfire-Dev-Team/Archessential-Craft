@@ -2,6 +2,8 @@ package io.github.SanWhite0.archessential.alchemy;
 
 import com.google.gson.JsonParser;
 import io.github.SanWhite0.archessential.ArchessentialCraft;
+import io.github.SanWhite0.archessential.alchemy.machine.MachineFluidStorage;
+import io.github.SanWhite0.archessential.magic.FluidAspectData;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
@@ -249,6 +251,59 @@ public final class AlchemyGameTests {
         tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
         h.assertTrue(m.inventory.getStackInSlot(0).isEmpty()&&m.aspects[0]==5&&m.aspects[2]==2&&m.aspects[4]==6&&m.aspects[5]==3,
                 "Draining the contaminant resumes item processing");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void crucibleFluidProgressSwitch(GameTestHelper h) {
+        var m=machine(h,MachineKind.CRUCIBLE);
+        var tank=m.getCapability(ForgeCapabilities.FLUID_HANDLER,Direction.UP).orElseThrow(IllegalStateException::new);
+        tank.fill(new FluidStack(Fluids.WATER,2000),IFluidHandler.FluidAction.EXECUTE);
+        h.setBlock(new BlockPos(2,1,2),Blocks.CAMPFIRE.defaultBlockState());
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get()-1);
+        h.assertTrue(m.aspects[0]==0&&tank.getFluidInTank(0).getAmount()==2000,"Fluid progress has not completed");
+        h.assertTrue(m.comparator()>1,"Comparator shows crucible progress");
+        m.inventory.setStackInSlot(0,new ItemStack(Items.APPLE));
+        tick(h,m,1);
+        h.assertTrue(m.inventory.getStackInSlot(0).is(Items.APPLE)&&m.aspects[0]==0&&tank.getFluidInTank(0).getAmount()==2000&&m.progress==1,
+                "Switching from fluid to an item resets progress");
+        m.inventory.setStackInSlot(0,ItemStack.EMPTY);
+        tick(h,m,1);
+        h.assertTrue(m.aspects[0]==0&&tank.getFluidInTank(0).getAmount()==2000&&m.progress==1,
+                "Switching from an item to fluid resets progress");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void crucibleFluidEdgeCases(GameTestHelper h) {
+        var m=machine(h,MachineKind.CRUCIBLE);
+        var tank=m.getCapability(ForgeCapabilities.FLUID_HANDLER,Direction.UP).orElseThrow(IllegalStateException::new);
+        var p=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        p.getAbilities().instabuild=false;
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.WATER_BUCKET));
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(tank.getFluidInTank(0).getAmount()==1000&&tank.getFluidInTank(0).getFluid()==Fluids.WATER
+                &&p.getMainHandItem().is(Items.BUCKET),"A water bucket fills the cold crucible and leaves an empty bucket");
+        h.assertTrue(m.comparator()==1,"Stored fluid is visible to comparators");
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.BUCKET));
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(tank.getFluidInTank(0).isEmpty()&&p.getMainHandItem().is(Items.WATER_BUCKET),
+                "An empty bucket drains the crucible without heat");
+        tank.fill(new FluidStack(Fluids.WATER,1000),IFluidHandler.FluidAction.EXECUTE);
+        CompoundTag legacy=m.saveWithoutMetadata();
+        legacy.remove("Tank");
+        var old=new AlchemyMachineEntity(m.getBlockPos(),m.getBlockState());
+        old.setLevel(h.getLevel()); old.load(legacy);
+        h.assertTrue(old.fluidStorage().isEmpty(),"Saves without a Tank tag load an empty tank");
+        int[] capacity={2000};
+        var storage=new MachineFluidStorage(() -> capacity[0],() -> {});
+        storage.fill(new FluidStack(Fluids.WATER,2000),IFluidHandler.FluidAction.EXECUTE);
+        capacity[0]=1000;
+        storage.clampToCapacity();
+        h.assertTrue(storage.amount()==1000&&storage.getTankCapacity(0)==1000,"Lowering the capacity clamps stored fluid");
+        tank.drain(1000,IFluidHandler.FluidAction.EXECUTE);
+        h.assertTrue(FluidAspectData.forFluid(Fluids.FLOWING_WATER).isPresent(),"Flowing water resolves to water aspects");
+        tank.fill(new FluidStack(Fluids.FLOWING_WATER,1000),IFluidHandler.FluidAction.EXECUTE);
+        h.setBlock(new BlockPos(2,1,2),Blocks.CAMPFIRE.defaultBlockState());
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
+        h.assertTrue(tank.getFluidInTank(0).isEmpty()&&m.aspects[0]==1&&m.aspects[5]==1,
+                "Flowing water resolves to the water aspect entry and decomposes");
         h.succeed();
     }
     @GameTest(template="alchemy_test") public static void vanillaFuelContainerAndBurnTime(GameTestHelper h) {
