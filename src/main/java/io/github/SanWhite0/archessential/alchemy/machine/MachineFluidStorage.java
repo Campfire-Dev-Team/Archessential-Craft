@@ -1,6 +1,7 @@
 package io.github.SanWhite0.archessential.alchemy.machine;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 
@@ -70,6 +71,10 @@ public final class MachineFluidStorage implements IFluidHandler {
         return fluid.copy();
     }
 
+    public Fluid fluidType() {
+        return fluid.getFluid();
+    }
+
     public int amount() {
         return fluid.getAmount();
     }
@@ -87,5 +92,14 @@ public final class MachineFluidStorage implements IFluidHandler {
     public void load(CompoundTag tag) {
         FluidStack loaded = FluidStack.loadFluidStackFromNBT(tag);
         fluid = loaded.isEmpty() ? FluidStack.EMPTY : loaded;
+    }
+
+    /** Keeps the tank valid when the configured capacity is lowered. */
+    public void clampToCapacity() {
+        if (fluid.isEmpty()) return;
+        int tankCapacity = getTankCapacity(0);
+        if (fluid.getAmount() <= tankCapacity) return;
+        fluid = tankCapacity <= 0 ? FluidStack.EMPTY : new FluidStack(fluid, tankCapacity);
+        onChange.run();
     }
 }

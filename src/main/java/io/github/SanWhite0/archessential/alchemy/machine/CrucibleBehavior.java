@@ -9,6 +9,7 @@ import io.github.SanWhite0.archessential.magic.ItemAspectData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -51,12 +52,12 @@ final class CrucibleBehavior implements MachineBehavior {
             machine.setChanged();
             return InteractionResult.CONSUME;
         }
-        boolean contaminated = isContaminated(machine);
-        if (contaminated) warnContaminated(player);
         if (!isHeatSource(machine.getLevel().getBlockState(machine.getBlockPos().below()))) {
-            if (!contaminated) warnNoHeat(player);
+            warnNoHeat(player);
             return InteractionResult.CONSUME;
         }
+        boolean contaminated = isContaminated(machine);
+        if (contaminated) warnContaminated(player);
         ItemStack held = player.getItemInHand(hand);
         if (held.is(Items.GLASS_BOTTLE)) {
             if (contaminated) return InteractionResult.CONSUME;
@@ -103,7 +104,8 @@ final class CrucibleBehavior implements MachineBehavior {
         BlockState source = level.getBlockState(machine.getBlockPos().below());
         boolean heated = isHeatSource(source);
 
-        if (isContaminated(machine)) {
+        Optional<AspectVector> fluidVector = fluidVector(machine);
+        if (!machine.fluidStorage().isEmpty() && fluidVector.isEmpty()) {
             machine.turbulence = Math.max(0, machine.turbulence - 2);
             machine.status = 11;
             return;
@@ -112,9 +114,9 @@ final class CrucibleBehavior implements MachineBehavior {
         boolean strong = heated && AlchemyConfig.HOT_SOURCES.get().contains(
                 ForgeRegistries.BLOCKS.getKey(source.getBlock()).toString());
         ItemStack input = machine.inventory.getStackInSlot(0);
-        Optional<AspectVector> fluidVector = fluidVector(machine);
         boolean fluidBatch = input.isEmpty() && fluidVector.isPresent()
-                && machine.fluidStorage().amount() >= FLUID_BATCH;
+                && machine.fluidStorage().amount() >= FLUID_BATCH
+                && machine.fluidStorage().getTankCapacity(0) >= FLUID_BATCH;
         boolean activeMaterial = !input.isEmpty() || fluidBatch;
         machine.turbulence = Math.max(0, machine.turbulence + (strong && activeMaterial ? 1 : -2));
         if (machine.turbulence >= AlchemyConfig.TURBULENCE.get()) {
@@ -127,20 +129,28 @@ final class CrucibleBehavior implements MachineBehavior {
             return;
         }
         if (!fluidBatch) {
-            machine.progress = 0;
+            clearSource(machine);
             machine.status = 3;
             return;
         }
-        processFluid(machine, fluidVector.get(), heated);
+        ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(machine.fluidStorage().fluidType());
+        if (fluidId == null) {
+            clearSource(machine);
+            machine.status = 3;
+            return;
+        }
+        processFluid(machine, fluidId, fluidVector.get(), heated);
     }
 
     private static void processItem(AlchemyMachineEntity machine, ItemStack input, boolean heated) {
-        Optional<AspectVector> vector = ItemAspectData.forItem(ForgeRegistries.ITEMS.getKey(input.getItem()));
-        if (vector.isEmpty() || vector.get().isEmpty()) {
-            machine.progress = 0;
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(input.getItem());
+        Optional<AspectVector> vector = ItemAspectData.forItem(itemId);
+        if (itemId == null || vector.isEmpty() || vector.get().isEmpty()) {
+            clearSource(machine);
             machine.status = 3;
             return;
         }
+        selectSource(machine, "item:" + itemId);
         int[] result = Essences.values(vector.get());
         if (!hasRoom(machine, result)) {
             machine.status = 4;
@@ -159,7 +169,8 @@ final class CrucibleBehavior implements MachineBehavior {
         }
     }
 
-    private static void processFluid(AlchemyMachineEntity machine, AspectVector vector, boolean heated) {
+    private static void processFluid(AlchemyMachineEntity machine, ResourceLocation fluidId, AspectVector vector, boolean heated) {
+        selectSource(machine, "fluid:" + fluidId);
         int[] result = Essences.values(vector);
         if (!hasRoom(machine, result)) {
             machine.status = 4;
@@ -189,11 +200,24 @@ final class CrucibleBehavior implements MachineBehavior {
 
     private static Optional<AspectVector> fluidVector(AlchemyMachineEntity machine) {
         if (machine.fluidStorage().isEmpty()) return Optional.empty();
-        return FluidAspectData.forFluid(machine.fluidStorage().fluid().getFluid()).filter(vector -> !vector.isEmpty());
+        return FluidAspectData.forFluid(machine.fluidStorage().fluidType()).filter(vector -> !vector.isEmpty());
     }
 
     private static boolean isContaminated(AlchemyMachineEntity machine) {
         return !machine.fluidStorage().isEmpty() && fluidVector(machine).isEmpty();
+    }
+
+    /** A non-null key adopts the current progress (including old saves); a real source switch resets it. */
+    private static void selectSource(AlchemyMachineEntity machine, String key) {
+        String previous = machine.crucibleSourceKey;
+        if (key.equals(previous)) return;
+        if (previous != null) machine.progress = 0;
+        machine.crucibleSourceKey = key;
+    }
+
+    private static void clearSource(AlchemyMachineEntity machine) {
+        machine.crucibleSourceKey = null;
+        machine.progress = 0;
     }
 
     private static boolean isHeatSource(BlockState source) {

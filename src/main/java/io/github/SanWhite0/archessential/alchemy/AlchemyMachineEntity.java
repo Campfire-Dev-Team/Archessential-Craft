@@ -53,6 +53,8 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     };
     public final int[] aspects = new int[7];
     public int mana, progress, duration, burn, turbulence, selected = -1, status;
+    /** Identifies what the shared progress belongs to; null means no active source. */
+    public String crucibleSourceKey;
     public boolean enabled = true, licensed, drainAll;
     private MachineJob job;
     private final MachineBehavior behavior;
@@ -134,6 +136,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         if (!licensed && AlchemyConfig.REQUIRE_RESEARCH.get()) {
             status = 8; updateActive(false); return;
         }
+        fluidStorage.clampToCapacity();
         behavior.process(this);
         updateActive(status == 2);
         if (level.getGameTime() % 20 == 0) level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
@@ -187,7 +190,9 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     }
     public int comparator() {
         if (job != null) return Math.min(15, 1 + progress * 14 / Math.max(1, job.duration));
-        return Arrays.stream(aspects).anyMatch(i -> i > 0) ? 1 : 0;
+        if (kind() == MachineKind.CRUCIBLE && status == 2 && duration > 0)
+            return Math.min(15, 1 + progress * 14 / duration);
+        return Arrays.stream(aspects).anyMatch(i -> i > 0) || !fluidStorage.isEmpty() ? 1 : 0;
     }
     public void dropContents() {
         cancel();
@@ -215,6 +220,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         tag.putBoolean("Enabled", enabled); tag.putBoolean("Licensed", licensed); tag.putBoolean("DrainAll", drainAll);
         tag.putInt("Schema",2);
         if (job != null) tag.put("Job", job.save());
+        if (crucibleSourceKey != null) tag.putString("CrucibleSource", crucibleSourceKey);
         if (!fluidStorage.isEmpty()) tag.put("Tank", fluidStorage.save());
     }
     @Override public void load(CompoundTag tag) {
@@ -227,6 +233,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         turbulence = Math.max(0,tag.getInt("Turbulence"));
         selected = Math.max(-1,Math.min(6,tag.getInt("Selected")));
         enabled = !tag.contains("Enabled") || tag.getBoolean("Enabled"); licensed = tag.getBoolean("Licensed"); drainAll = tag.getBoolean("DrainAll");
+        crucibleSourceKey = tag.contains("CrucibleSource", 8) ? tag.getString("CrucibleSource") : null;
         fluidStorage.load(tag.getCompound("Tank"));
         job = tag.contains("Job", 10) ? MachineJob.load(tag.getCompound("Job")) : null;
         if(tag.getInt("Schema")<2 && job!=null) cancel();
