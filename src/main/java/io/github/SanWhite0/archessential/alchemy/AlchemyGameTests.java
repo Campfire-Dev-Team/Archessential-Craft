@@ -11,6 +11,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.gametest.*;
 import java.util.*;
 
@@ -205,6 +209,46 @@ public final class AlchemyGameTests {
         h.assertTrue(Essences.type(p.getMainHandItem())==0&&Essences.amount(p.getMainHandItem())==4&&m.aspects[0]==0,"Right-click bottles exact amount");
         tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
         h.assertTrue(m.inventory.getStackInSlot(0).isEmpty()&&m.aspects[0]==2&&m.aspects[2]==1&&m.aspects[4]==3&&m.aspects[5]==1,"Lit campfire heats the crucible");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void crucibleFluidProcessing(GameTestHelper h) {
+        var m=machine(h,MachineKind.CRUCIBLE);
+        var tank=m.getCapability(ForgeCapabilities.FLUID_HANDLER,Direction.UP).orElseThrow(IllegalStateException::new);
+        h.assertTrue(tank.getTankCapacity(0)==AlchemyConfig.CRUCIBLE_FLUID_CAPACITY.get(),"Crucible tank exposes its configured capacity");
+        h.assertTrue(tank.fill(new FluidStack(Fluids.WATER,2000),IFluidHandler.FluidAction.EXECUTE)==2000,"Crucible accepts Forge fluids");
+        h.assertTrue(tank.fill(new FluidStack(Fluids.LAVA,1000),IFluidHandler.FluidAction.EXECUTE)==0,"Single-fluid tank rejects a second fluid");
+        tick(h,m,1);
+        h.assertTrue(m.getBlockState().getValue(AlchemyMachineBlock.FILLED),"Stored fluid marks the crucible as filled");
+        CompoundTag saved=m.saveWithoutMetadata();
+        var reloaded=new AlchemyMachineEntity(m.getBlockPos(),m.getBlockState());
+        reloaded.setLevel(h.getLevel()); reloaded.load(saved);
+        h.assertTrue(reloaded.fluidStorage().amount()==2000&&reloaded.fluidStorage().fluid().getFluid()==Fluids.WATER,"Fluid survives save and load");
+        tick(h,m,5);
+        h.assertTrue(m.aspects[0]==0&&tank.getFluidInTank(0).getAmount()==2000,"No heat means no fluid decomposition");
+        h.setBlock(new BlockPos(2,1,2),Blocks.CAMPFIRE.defaultBlockState());
+        m.inventory.setStackInSlot(0,new ItemStack(Items.APPLE));
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
+        h.assertTrue(m.inventory.getStackInSlot(0).isEmpty()&&m.aspects[0]==2&&m.aspects[2]==1&&m.aspects[4]==3&&m.aspects[5]==1
+                &&tank.getFluidInTank(0).getAmount()==2000,"Items keep priority over stored fluid");
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
+        h.assertTrue(tank.getFluidInTank(0).getAmount()==1000&&m.aspects[0]==3&&m.aspects[2]==1&&m.aspects[4]==3&&m.aspects[5]==2,
+                "One water batch yields water and flowing aspects");
+        tank.drain(1000,IFluidHandler.FluidAction.EXECUTE);
+        tank.fill(new FluidStack(Fluids.LAVA,1000),IFluidHandler.FluidAction.EXECUTE);
+        var p=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        p.getAbilities().instabuild=false;
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.APPLE,2));
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(m.inventory.getStackInSlot(0).is(Items.APPLE)&&p.getMainHandItem().getCount()==1,"Contaminated crucible still accepts items");
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.GLASS_BOTTLE));
+        m.useCrucible(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(p.getMainHandItem().is(Items.GLASS_BOTTLE)&&m.aspects[0]==3,"Contaminated crucible blocks bottling");
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
+        h.assertTrue(m.inventory.getStackInSlot(0).is(Items.APPLE)&&m.aspects[0]==3&&m.aspects[5]==2,"Contaminated crucible stops alchemy");
+        tank.drain(1000,IFluidHandler.FluidAction.EXECUTE);
+        tick(h,m,AlchemyConfig.CRUCIBLE_TIME.get());
+        h.assertTrue(m.inventory.getStackInSlot(0).isEmpty()&&m.aspects[0]==5&&m.aspects[2]==2&&m.aspects[4]==6&&m.aspects[5]==3,
+                "Draining the contaminant resumes item processing");
         h.succeed();
     }
     @GameTest(template="alchemy_test") public static void vanillaFuelContainerAndBurnTime(GameTestHelper h) {
