@@ -28,7 +28,8 @@
   "gui.archessential.cancel": "取消",
   "gui.archessential.auto": "自动",
   "gui.archessential.selection": "导出：%s",
-  "item.archessential.essence_contents": "%s元质（%s点）",
+  "item.archessential.essence_contents": "%s元质",
+  "tooltip.archessential.essence_amount": "所含元质：%s 点",
   "tooltip.archessential.essence": "像普通原料一样放入转化炉；剩余元质与空瓶返还。",
   "message.archessential.remedy_cooldown": "回灵药效尚未消退，请稍候。",
   "message.archessential.research_required": "需要先掌握：%s",
@@ -123,6 +124,6 @@
   "message.archessential.crucible_contaminated": "有不可分解的流体掺杂！",
   "message.archessential.crucible_added": "已投入一份原料；下方热源会分解它",
   "message.archessential.crucible_hint": "持原料右键投入 · 持玻璃瓶取出 · 潜行空手取回原料",
-  "item.archessential.residue_contents": "凝结%s元质（%s点）",
+  "item.archessential.residue_contents": "凝结%s元质",
   "tooltip.archessential.residue": "另一只手持玻璃瓶，右键重新装瓶。"
 }
