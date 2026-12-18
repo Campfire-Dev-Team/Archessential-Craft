@@ -1,0 +1,11 @@
+{
+  "fluid": "minecraft:water",
+  "aspects": {
+    "elements": {
+      "water": 1
+    },
+    "qualities": {
+      "flowing": 1
+    }
+  }
+}
