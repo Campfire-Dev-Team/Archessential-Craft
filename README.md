@@ -27,7 +27,7 @@
 
 | 设备 | 作用 | 交互要点 |
 | --- | --- | --- |
-| 炼金坩埚 | 把原料分解成元质并储存起来，由下方热源加热 | 没有 GUI：右键投料一件、持玻璃瓶装瓶（每次最多 16 点）、空手查看、潜行空手取回。普通营火加热稳定；过强热源会累积紊流并喷溅。 |
+| 炼金坩埚 | 把原料和可分解流体分解成元质并储存；也可存入任意 Forge 流体（默认 18000 mB），由下方热源加热 | 没有 GUI：右键投料一件、持玻璃瓶装瓶（每次最多 16 点）、空手查看、潜行空手取回；用流体容器右键存取。每 1000 mB 可分解流体算一批，物品优先；不可分解的流体留在罐内，阻止装瓶和分解。普通营火加热稳定；过强热源会累积紊流并喷溅。 |
 | 密封元质蒸馏器 | 把元质分离到指定类型并装瓶，使用原版熔炉燃料 | 放入原料、燃料和空瓶；可选目标元质或自动取库存最多者，支持连续装瓶；空桶可被底部漏斗取出。 |
 | 炼金转化炉 | 按配方把原料和瓶装元质炼成合金、药剂 | 12 个材料槽、独立催化槽、8 个输出槽；配方消耗并逐 tick 消耗注入的魔力。 |
 | 调和台 | 把 1–3 瓶药剂调和成新剂型 | 药剂、空瓶和可选的火药或龙息放进材料区；相同药效不会叠加持续时间或倍率。 |
@@ -101,7 +101,7 @@ python tools/validate_resources.py
 .\gradlew17.ps1 runGameTestServer
 ```
 
-`./gradlew --no-daemon build runGameTestServer` 会运行全部 18 项 Forge GameTest。本地 JDK、Gradle 缓存和运行目录不纳入 Git；客户端视觉测试使用 `run-visual/`，自动测试使用 `run-gametest/`。
+`./gradlew --no-daemon build runGameTestServer` 会运行全部 19 项 Forge GameTest。本地 JDK、Gradle 缓存和运行目录不纳入 Git；客户端视觉测试使用 `run-visual/`，自动测试使用 `run-gametest/`。
 
 ## 开发
 
@@ -116,7 +116,7 @@ python tools/validate_resources.py
 | `tools/` | 资源校验与已验收素材的导出脚本 |
 | `docs/` | 设计、使用验收、版本说明与开发交接 |
 
-首次接手先读 [开发交接](docs/开发交接.md) 和 [贡献流程](CONTRIBUTING.md)。目前有 18 项 Forge GameTest，放置在主源码中供 Forge 发现；CI 依次执行资源校验、构建、GameTest，并上传 JAR 和同版本发布说明。每次修改 `gradle.properties` 的 `mod_version` 时，必须在 `docs/versions/` 添加同名说明（中文在前、英文在后），否则构建会失败；推送 `v<版本>` 标签会触发草稿 Release。
+首次接手先读 [开发交接](docs/开发交接.md) 和 [贡献流程](CONTRIBUTING.md)。目前有 19 项 Forge GameTest，放置在主源码中供 Forge 发现；CI 依次执行资源校验、构建、GameTest，并上传 JAR 和同版本发布说明。每次修改 `gradle.properties` 的 `mod_version` 时，必须在 `docs/versions/` 添加同名说明（中文在前、英文在后），否则构建会失败；推送 `v<版本>` 标签会触发草稿 Release。
 
 进一步阅读：
 
@@ -163,7 +163,7 @@ cd Archessential-Craft
 ./gradlew --no-daemon build runGameTestServer
 ```
 
-The JAR and release notes are written to `build/libs/`. Validation uses Python 3: `python tools/validate_resources.py`. See [development handover](docs/开发交接.md) and [CONTRIBUTING](CONTRIBUTING.md) for the project layout, PR workflow and the 18 GameTests.
+The JAR and release notes are written to `build/libs/`. Validation uses Python 3: `python tools/validate_resources.py`. See [development handover](docs/开发交接.md) and [CONTRIBUTING](CONTRIBUTING.md) for the project layout, PR workflow and the 19 GameTests.
 
 ### Status and license
 

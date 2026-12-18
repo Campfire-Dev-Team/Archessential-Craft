@@ -7,6 +7,8 @@ public final class AlchemyConfig {
     private static final ForgeConfigSpec.Builder B = new ForgeConfigSpec.Builder();
     public static final ForgeConfigSpec.IntValue CAPACITY = B.defineInRange("aspectCapacityPerType", 1024, 64, 16000);
     public static final ForgeConfigSpec.IntValue MANA_CAPACITY = B.defineInRange("manaCapacity", 8000, 100, 30000);
+    public static final ForgeConfigSpec.IntValue CRUCIBLE_FLUID_CAPACITY =
+            B.defineInRange("crucibleFluidCapacity", 18000, 0, 1000000);
     public static final ForgeConfigSpec.IntValue CRUCIBLE_TIME = B.defineInRange("crucibleTicks", 160, 20, 12000);
     public static final ForgeConfigSpec.IntValue DISTILLER_TIME = B.defineInRange("distillerTicks", 80, 20, 12000);
     public static final ForgeConfigSpec.IntValue TURBULENCE = B.defineInRange("crucibleAccidentThreshold", 100, 20, 1000);

@@ -1,6 +1,7 @@
 package io.github.SanWhite0.archessential.alchemy;
 
 import io.github.SanWhite0.archessential.alchemy.machine.MachineBehavior;
+import io.github.SanWhite0.archessential.alchemy.machine.MachineFluidStorage;
 import io.github.SanWhite0.archessential.alchemy.machine.MachineJob;
 import io.github.SanWhite0.archessential.magic.*;
 import net.minecraft.core.*;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.state.*;
 import net.minecraftforge.common.capabilities.*;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.*;
 import org.jetbrains.annotations.Nullable;
 import java.util.*;
@@ -54,9 +56,19 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     public boolean enabled = true, licensed, drainAll;
     private MachineJob job;
     private final MachineBehavior behavior;
+    private final MachineFluidStorage fluidStorage = new MachineFluidStorage(this::crucibleFluidCapacity, this::fluidChanged);
     private final Map<Direction, LazyOptional<IItemHandler>> sided = new EnumMap<>(Direction.class);
     private LazyOptional<IItemHandler> all = LazyOptional.of(() -> inventory);
     private LazyOptional<ManaPort> manaPort = LazyOptional.of(this::makeManaPort);
+    private LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() -> fluidStorage);
+
+    private int crucibleFluidCapacity() {
+        return kind() == MachineKind.CRUCIBLE ? AlchemyConfig.CRUCIBLE_FLUID_CAPACITY.get() : 0;
+    }
+
+    private void fluidChanged() {
+        setChanged();
+    }
 
     private ManaPort makeManaPort() {
         return new ManaPort() {
@@ -78,17 +90,20 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     }
     public MachineKind kind() { return ((AlchemyMachineBlock)getBlockState().getBlock()).kind; }
     private boolean locked(int slot) { return job != null && (isInput(slot) || slot == CATALYST || job.use[slot] > 0); }
+    public MachineFluidStorage fluidStorage() { return fluidStorage; }
     @Override public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
         if (cap == ManaPort.CAPABILITY && (kind() == MachineKind.FURNACE || kind() == MachineKind.MIXER)) return manaPort.cast();
+        if (cap == ForgeCapabilities.FLUID_HANDLER && kind() == MachineKind.CRUCIBLE) return fluidHandler.cast();
         if (cap == ForgeCapabilities.ITEM_HANDLER) return (side == null ? all : sided.get(side)).cast();
         return super.getCapability(cap, side);
     }
     @Override public void invalidateCaps() {
-        super.invalidateCaps(); all.invalidate(); manaPort.invalidate(); sided.values().forEach(LazyOptional::invalidate);
+        super.invalidateCaps(); all.invalidate(); manaPort.invalidate(); fluidHandler.invalidate(); sided.values().forEach(LazyOptional::invalidate);
     }
     @Override public void reviveCaps() {
         super.reviveCaps(); all = LazyOptional.of(() -> inventory);
         manaPort = LazyOptional.of(this::makeManaPort);
+        fluidHandler = LazyOptional.of(() -> fluidStorage);
         for (Direction side : Direction.values()) sided.put(side, LazyOptional.of(() -> new SidedInventory(side)));
     }
     private final class SidedInventory implements IItemHandler {
@@ -126,7 +141,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
     }
     private void updateActive(boolean active) {
         BlockState state = getBlockState();
-        boolean filled = Arrays.stream(aspects).anyMatch(value -> value > 0);
+        boolean filled = Arrays.stream(aspects).anyMatch(value -> value > 0) || !fluidStorage.isEmpty();
         if (state.getValue(AlchemyMachineBlock.ACTIVE) != active || state.getValue(AlchemyMachineBlock.FILLED) != filled)
             level.setBlock(worldPosition, state.setValue(AlchemyMachineBlock.ACTIVE, active).setValue(AlchemyMachineBlock.FILLED, filled), 3);
     }
@@ -200,6 +215,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         tag.putBoolean("Enabled", enabled); tag.putBoolean("Licensed", licensed); tag.putBoolean("DrainAll", drainAll);
         tag.putInt("Schema",2);
         if (job != null) tag.put("Job", job.save());
+        if (!fluidStorage.isEmpty()) tag.put("Tank", fluidStorage.save());
     }
     @Override public void load(CompoundTag tag) {
         super.load(tag);
@@ -211,6 +227,7 @@ public final class AlchemyMachineEntity extends BlockEntity implements MenuProvi
         turbulence = Math.max(0,tag.getInt("Turbulence"));
         selected = Math.max(-1,Math.min(6,tag.getInt("Selected")));
         enabled = !tag.contains("Enabled") || tag.getBoolean("Enabled"); licensed = tag.getBoolean("Licensed"); drainAll = tag.getBoolean("DrainAll");
+        fluidStorage.load(tag.getCompound("Tank"));
         job = tag.contains("Job", 10) ? MachineJob.load(tag.getCompound("Job")) : null;
         if(tag.getInt("Schema")<2 && job!=null) cancel();
     }

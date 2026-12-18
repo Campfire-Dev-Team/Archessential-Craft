@@ -4,6 +4,7 @@ import io.github.SanWhite0.archessential.alchemy.AlchemyConfig;
 import io.github.SanWhite0.archessential.alchemy.AlchemyMachineEntity;
 import io.github.SanWhite0.archessential.alchemy.Essences;
 import io.github.SanWhite0.archessential.magic.AspectVector;
+import io.github.SanWhite0.archessential.magic.FluidAspectData;
 import io.github.SanWhite0.archessential.magic.ItemAspectData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -23,11 +24,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Optional;
 
 final class CrucibleBehavior implements MachineBehavior {
+    private static final int FLUID_BATCH = 1000;
+
     @Override
     public void preTick(AlchemyMachineEntity machine) {
     }
@@ -39,13 +45,21 @@ final class CrucibleBehavior implements MachineBehavior {
 
     @Override
     public InteractionResult use(AlchemyMachineEntity machine, ServerPlayer player, InteractionHand hand) {
+        if (FluidUtil.interactWithFluidHandler(player, hand, machine.fluidStorage())) {
+            if (isContaminated(machine)) warnContaminated(player);
+            machine.syncActiveState();
+            machine.setChanged();
+            return InteractionResult.CONSUME;
+        }
+        boolean contaminated = isContaminated(machine);
+        if (contaminated) warnContaminated(player);
         if (!isHeatSource(machine.getLevel().getBlockState(machine.getBlockPos().below()))) {
-            player.displayClientMessage(Component.translatable("message.archessential.crucible_no_heat")
-                    .withStyle(ChatFormatting.RED), true);
+            if (!contaminated) warnNoHeat(player);
             return InteractionResult.CONSUME;
         }
         ItemStack held = player.getItemInHand(hand);
         if (held.is(Items.GLASS_BOTTLE)) {
+            if (contaminated) return InteractionResult.CONSUME;
             int type = machine.largestAspect();
             if (type < 0) {
                 player.displayClientMessage(Component.translatable("message.archessential.crucible_empty"), true);
@@ -66,13 +80,13 @@ final class CrucibleBehavior implements MachineBehavior {
             if (!returned.isEmpty() && !player.getInventory().add(returned)) player.drop(returned, false);
         } else if (!held.isEmpty() && ItemAspectData.forItem(ForgeRegistries.ITEMS.getKey(held.getItem())).isPresent()) {
             if (!machine.inventory.getStackInSlot(0).isEmpty()) {
-                player.displayClientMessage(Component.translatable("message.archessential.crucible_busy"), true);
+                if (!contaminated) player.displayClientMessage(Component.translatable("message.archessential.crucible_busy"), true);
                 return InteractionResult.CONSUME;
             }
             machine.inventory.setStackInSlot(0, held.copyWithCount(1));
             if (!player.getAbilities().instabuild) held.shrink(1);
-            player.displayClientMessage(Component.translatable("message.archessential.crucible_added"), true);
-        } else {
+            if (!contaminated) player.displayClientMessage(Component.translatable("message.archessential.crucible_added"), true);
+        } else if (!contaminated) {
             Component report = Component.translatable("message.archessential.crucible_hint");
             for (int i = 0; i < 7; i++) if (machine.aspects[i] > 0)
                 report = report.copy().append(" · ").append(Essences.name(i)).append(" " + machine.aspects[i]);
@@ -88,24 +102,47 @@ final class CrucibleBehavior implements MachineBehavior {
         Level level = machine.getLevel();
         BlockState source = level.getBlockState(machine.getBlockPos().below());
         boolean heated = isHeatSource(source);
+
+        if (isContaminated(machine)) {
+            machine.turbulence = Math.max(0, machine.turbulence - 2);
+            machine.status = 11;
+            return;
+        }
+
         boolean strong = heated && AlchemyConfig.HOT_SOURCES.get().contains(
                 ForgeRegistries.BLOCKS.getKey(source.getBlock()).toString());
-        machine.turbulence = Math.max(0, machine.turbulence
-                + (strong && !machine.inventory.getStackInSlot(0).isEmpty() ? 1 : -2));
+        ItemStack input = machine.inventory.getStackInSlot(0);
+        Optional<AspectVector> fluidVector = fluidVector(machine);
+        boolean fluidBatch = input.isEmpty() && fluidVector.isPresent()
+                && machine.fluidStorage().amount() >= FLUID_BATCH;
+        boolean activeMaterial = !input.isEmpty() || fluidBatch;
+        machine.turbulence = Math.max(0, machine.turbulence + (strong && activeMaterial ? 1 : -2));
         if (machine.turbulence >= AlchemyConfig.TURBULENCE.get()) {
             accident(machine);
             return;
         }
-        ItemStack input = machine.inventory.getStackInSlot(0);
-        Optional<AspectVector> vector = input.isEmpty() ? Optional.empty() : ItemAspectData.forItem(
-                ForgeRegistries.ITEMS.getKey(input.getItem()));
+
+        if (!input.isEmpty()) {
+            processItem(machine, input, heated);
+            return;
+        }
+        if (!fluidBatch) {
+            machine.progress = 0;
+            machine.status = 3;
+            return;
+        }
+        processFluid(machine, fluidVector.get(), heated);
+    }
+
+    private static void processItem(AlchemyMachineEntity machine, ItemStack input, boolean heated) {
+        Optional<AspectVector> vector = ItemAspectData.forItem(ForgeRegistries.ITEMS.getKey(input.getItem()));
         if (vector.isEmpty() || vector.get().isEmpty()) {
             machine.progress = 0;
             machine.status = 3;
             return;
         }
         int[] result = Essences.values(vector.get());
-        for (int i = 0; i < 7; i++) if (machine.aspects[i] + result[i] > AlchemyConfig.CAPACITY.get()) {
+        if (!hasRoom(machine, result)) {
             machine.status = 4;
             return;
         }
@@ -117,14 +154,61 @@ final class CrucibleBehavior implements MachineBehavior {
         machine.status = 2;
         if (++machine.progress >= machine.duration) {
             input.shrink(1);
-            for (int i = 0; i < 7; i++) machine.aspects[i] += result[i];
+            addAspects(machine, result);
             machine.progress = 0;
         }
+    }
+
+    private static void processFluid(AlchemyMachineEntity machine, AspectVector vector, boolean heated) {
+        int[] result = Essences.values(vector);
+        if (!hasRoom(machine, result)) {
+            machine.status = 4;
+            return;
+        }
+        if (!heated) {
+            machine.status = 5;
+            return;
+        }
+        machine.duration = AlchemyConfig.CRUCIBLE_TIME.get();
+        machine.status = 2;
+        if (++machine.progress >= machine.duration) {
+            FluidStack drained = machine.fluidStorage().drain(FLUID_BATCH, IFluidHandler.FluidAction.EXECUTE);
+            if (drained.getAmount() == FLUID_BATCH) addAspects(machine, result);
+            machine.progress = 0;
+        }
+    }
+
+    private static boolean hasRoom(AlchemyMachineEntity machine, int[] result) {
+        for (int i = 0; i < 7; i++) if (machine.aspects[i] + result[i] > AlchemyConfig.CAPACITY.get()) return false;
+        return true;
+    }
+
+    private static void addAspects(AlchemyMachineEntity machine, int[] result) {
+        for (int i = 0; i < 7; i++) machine.aspects[i] += result[i];
+    }
+
+    private static Optional<AspectVector> fluidVector(AlchemyMachineEntity machine) {
+        if (machine.fluidStorage().isEmpty()) return Optional.empty();
+        return FluidAspectData.forFluid(machine.fluidStorage().fluid().getFluid()).filter(vector -> !vector.isEmpty());
+    }
+
+    private static boolean isContaminated(AlchemyMachineEntity machine) {
+        return !machine.fluidStorage().isEmpty() && fluidVector(machine).isEmpty();
     }
 
     private static boolean isHeatSource(BlockState source) {
         return source.is(AlchemyMachineEntity.HEAT)
                 && (!source.hasProperty(BlockStateProperties.LIT) || source.getValue(BlockStateProperties.LIT));
+    }
+
+    private static void warnNoHeat(ServerPlayer player) {
+        player.displayClientMessage(Component.translatable("message.archessential.crucible_no_heat")
+                .withStyle(ChatFormatting.RED), true);
+    }
+
+    private static void warnContaminated(ServerPlayer player) {
+        player.displayClientMessage(Component.translatable("message.archessential.crucible_contaminated")
+                .withStyle(ChatFormatting.RED), true);
     }
 
     private void accident(AlchemyMachineEntity machine) {
