@@ -18,9 +18,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -49,8 +47,8 @@ public final class ItemAspectData extends SimpleJsonResourceReloadListener {
             try {
                 JsonObject root = json.getAsJsonObject();
                 ResourceLocation itemId = ResourceLocation.tryParse(GsonHelper.getAsString(root, "item"));
-                if (itemId == null) throw new DataParseException("Invalid item id");
-                AspectVector vector = parseVector(GsonHelper.getAsJsonObject(root, "aspects"));
+                if (itemId == null) throw new IllegalArgumentException("Invalid item id");
+                AspectVector vector = AspectJson.parse(GsonHelper.getAsJsonObject(root, "aspects"));
                 if (loaded.put(itemId, vector) != null) {
                     LOGGER.warn("More than one item aspect entry targets {}; a later entry is used", itemId);
                 }
@@ -69,40 +67,5 @@ public final class ItemAspectData extends SimpleJsonResourceReloadListener {
     public static Optional<AspectVector> forStack(ItemStack stack) {
         return stack.isEmpty() ? Optional.empty() : forItem(BuiltInRegistries.ITEM.getKey(stack.getItem()))
                 .map(value -> value.multipliedBy(stack.getCount()));
-    }
-
-    private static AspectVector parseVector(JsonObject root) {
-        EnumMap<Element, Integer> elements = new EnumMap<>(Element.class);
-        EnumMap<Quality, Integer> qualities = new EnumMap<>(Quality.class);
-        if (root.has("elements")) {
-            JsonObject values = GsonHelper.getAsJsonObject(root, "elements");
-            values.entrySet().forEach(entry -> elements.put(parseEnum(Element.class, entry.getKey()),
-                    nonNegative(entry.getValue().getAsInt(), entry.getKey())));
-        }
-        if (root.has("qualities")) {
-            JsonObject values = GsonHelper.getAsJsonObject(root, "qualities");
-            values.entrySet().forEach(entry -> qualities.put(parseEnum(Quality.class, entry.getKey()),
-                    nonNegative(entry.getValue().getAsInt(), entry.getKey())));
-        }
-        return new AspectVector(elements, qualities);
-    }
-
-    private static int nonNegative(int amount, String aspect) {
-        if (amount < 0) throw new DataParseException("Aspect '" + aspect + "' cannot be negative");
-        return amount;
-    }
-
-    private static <E extends Enum<E>> E parseEnum(Class<E> enumType, String name) {
-        try {
-            return Enum.valueOf(enumType, name.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            throw new DataParseException("Unknown " + enumType.getSimpleName() + " '" + name + "'");
-        }
-    }
-
-    private static final class DataParseException extends RuntimeException {
-        private DataParseException(String message) {
-            super(message);
-        }
     }
 }
