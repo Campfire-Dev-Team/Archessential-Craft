@@ -4,7 +4,6 @@ import io.github.SanWhite0.archessential.alchemy.AlchemyMachineEntity;
 import io.github.SanWhite0.archessential.alchemy.PotionMixing;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PotionItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +16,8 @@ final class MixerBehavior extends RecipeMachineBehavior {
 
     @Override
     protected boolean startFallback(AlchemyMachineEntity machine) {
-        PotionMixing.Mix mix = PotionMixing.mix(inputs(machine));
+        List<ItemStack> inputs = inputs(machine);
+        PotionMixing.Mix mix = PotionMixing.mix(inputs);
         int emptySlot = -1;
         if (mix != null) for (int i : AlchemyMachineEntity.INPUTS)
             if (machine.inventory.getStackInSlot(i).is(Items.GLASS_BOTTLE)) {
@@ -27,11 +27,8 @@ final class MixerBehavior extends RecipeMachineBehavior {
         if (mix == null || emptySlot < 0) return false;
         List<ItemStack> results = new ArrayList<>();
         results.add(mix.output());
-        int bottles = 0;
-        for (int i = 0; i < AlchemyMachineEntity.INPUTS.length; i++)
-            if (mix.used()[i] > 0 && machine.inventory.getStackInSlot(AlchemyMachineEntity.INPUTS[i]).getItem() instanceof PotionItem)
-                bottles++;
-        results.add(new ItemStack(Items.GLASS_BOTTLE, bottles));
+        results.addAll(mix.residuals());
+        results.add(new ItemStack(Items.GLASS_BOTTLE, PotionMixing.emptyBottleCount(mix, inputs)));
         // The fresh output container occupies one bottle. Dragon's breath returns its own bottle.
         for (int i = 0; i < AlchemyMachineEntity.INPUTS.length; i++)
             if (mix.used()[i] > 0 && machine.inventory.getStackInSlot(AlchemyMachineEntity.INPUTS[i]).is(Items.DRAGON_BREATH))
