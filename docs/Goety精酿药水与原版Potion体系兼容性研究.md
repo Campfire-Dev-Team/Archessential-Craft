@@ -4,6 +4,7 @@
 - Goety 快照：`Polarice3/Goety-2` 的 `1.20` 分支，commit `2411ca32381e3daee6fc3a9d6934e453c12b1f7a`，`mod_version=2.5.61.1`，Minecraft 1.20.1 / Forge
 - 本地对照：Archessential-Craft `main` `4b97837`
 - 方法：只读 Goety 源码和本项目源码，没有安装 Goety 做运行测试。下文说“Goety 的行为”，均指这个快照。
+- 后续实现：已采纳“标准效果进入混合药剂，不可转移效果返回残余 Goety 精酿”的拆分方案，见 [Goety 精酿拆分接入设计](Goety精酿拆分接入设计.md)。
 
 ## 结论
 

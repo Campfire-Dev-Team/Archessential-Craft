@@ -7,11 +7,13 @@ import io.github.SanWhite0.archessential.magic.FluidAspectData;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -31,6 +33,20 @@ public final class AlchemyGameTests {
     }
     private static void tick(GameTestHelper h, AlchemyMachineEntity m, int times) {
         for (int i = 0; i < times; i++) AlchemyMachineEntity.tick(h.getLevel(),m.getBlockPos(),m.getBlockState(),m);
+    }
+    private static void standardPotionEffect(ItemStack stack,MobEffect effect,int duration,int amplifier) {
+        ListTag list=stack.getOrCreateTag().getList("CustomPotionEffects",10);
+        list.add(new MobEffectInstance(effect,duration,amplifier).save(new CompoundTag()));
+        stack.getOrCreateTag().put("CustomPotionEffects",list);
+    }
+    private static void customBrewEffect(ItemStack stack,String id,int duration,int amplifier) {
+        ListTag list=stack.getOrCreateTag().getList("CustomBrewEffects",10);
+        CompoundTag effect=new CompoundTag();
+        effect.putString("BrewId",id);
+        effect.putByte("Amplifier",(byte)amplifier);
+        effect.putInt("Duration",duration);
+        list.add(effect);
+        stack.getOrCreateTag().put("CustomBrewEffects",list);
     }
     @GameTest(template="alchemy_test") public static void distillationAndCapacity(GameTestHelper h) {
         var m = machine(h,MachineKind.DISTILLER);
@@ -123,6 +139,101 @@ public final class AlchemyGameTests {
         h.assertTrue(PotionUtils.getMobEffects(longDose).get(0).getDuration()==1200,"Stable essence duration refinement");
         var strongDose=ElixirFormulation.refine(items.get(0),true);
         h.assertTrue(PotionUtils.getMobEffects(strongDose).get(0).getAmplifier()==1,"Stable essence potency refinement");
+        h.succeed();
+    }
+    @GameTest(template="alchemy_test") public static void goetyBrewSplit(GameTestHelper h) {
+        var elixir=AlchemyContent.ELIXIRS.get("restoration").get().getDefaultInstance();
+        List<ItemStack> slots=new ArrayList<>(Collections.nCopies(6,ItemStack.EMPTY));
+        ItemStack brew=new ItemStack(Items.PAPER);
+        PotionUtils.setPotion(brew,Potions.WATER);
+        standardPotionEffect(brew,MobEffects.MOVEMENT_SPEED,200,0);
+        standardPotionEffect(brew,MobEffects.REGENERATION,100,1);
+        customBrewEffect(brew,"effect.goety.harvest",20,2);
+        brew.getOrCreateTag().putInt("CustomPotionColor",0x123456);
+        brew.getOrCreateTag().putInt("AreaOfEffect",2);
+        brew.getOrCreateTag().putFloat("Lingering",1.5F);
+        brew.getOrCreateTag().putInt("Quaff",4);
+        brew.getOrCreateTag().putFloat("Velocity",0.3F);
+        brew.getOrCreateTag().putBoolean("Aquatic",true);
+        brew.getOrCreateTag().putBoolean("FireProof",true);
+        brew.getOrCreateTag().putBoolean("CustomBrew",true);
+        CompoundTag original=brew.getTag().copy();
+        slots.set(0,brew);
+        slots.set(1,elixir);
+        var mix=PotionMixing.mix(slots,stack -> stack.is(Items.PAPER));
+        h.assertTrue(mix!=null&&mix.residuals().size()==1,"Goety brew splits into a mixed potion and one residual brew");
+        h.assertTrue(PotionMixing.emptyBottleCount(mix,slots,stack -> stack.is(Items.PAPER))==1,
+                "The residual brew occupies its bottle while the ordinary potion returns one empty bottle");
+        List<MobEffectInstance> effects=PotionUtils.getMobEffects(mix.output());
+        h.assertTrue(effects.stream().anyMatch(effect -> effect.getEffect()==MobEffects.MOVEMENT_SPEED&&effect.getDuration()==200)
+                &&effects.stream().anyMatch(effect -> effect.getEffect()==MobEffects.REGENERATION&&effect.getAmplifier()==1),
+                "Standard brew effects transfer to the mixed potion");
+        ItemStack residual=mix.residuals().get(0);
+        h.assertTrue(residual.is(Items.PAPER)&&residual.getCount()==1,"Residual brew keeps the original item and one bottle");
+        h.assertTrue(PotionUtils.getMobEffects(residual).isEmpty(),"Residual brew has no standard potion effects");
+        CompoundTag residualTag=residual.getOrCreateTag();
+        ListTag nativeEffects=residualTag.getList("CustomBrewEffects",10);
+        h.assertTrue(nativeEffects.size()==1&&"effect.goety.harvest".equals(nativeEffects.getCompound(0).getString("BrewId"))
+                &&nativeEffects.getCompound(0).getInt("Duration")==20&&nativeEffects.getCompound(0).getByte("Amplifier")==2,
+                "Residual brew keeps native BrewEffect data");
+        h.assertTrue(residualTag.getInt("AreaOfEffect")==2&&residualTag.getInt("Quaff")==4
+                &&residualTag.getFloat("Lingering")==1.5F&&residualTag.getFloat("Velocity")==0.3F
+                &&residualTag.getBoolean("Aquatic")&&residualTag.getBoolean("FireProof")&&residualTag.getBoolean("CustomBrew"),
+                "Residual brew keeps Goety modifiers");
+        h.assertTrue(!residualTag.contains("Potion")&&!residualTag.contains("CustomPotionEffects")
+                &&!residualTag.contains("CustomPotionColor"),"Residual brew strips standard potion data and stale color");
+        h.assertTrue(brew.getTag().equals(original),"Original Goety brew stack is not mutated");
+
+        ItemStack standardOnly=new ItemStack(Items.PAPER);
+        standardPotionEffect(standardOnly,MobEffects.NIGHT_VISION,300,0);
+        slots.set(0,standardOnly);
+        var standardMix=PotionMixing.mix(slots,stack -> stack.is(Items.PAPER));
+        h.assertTrue(standardMix!=null&&standardMix.residuals().isEmpty(),"A standard-only Goety brew leaves no residual brew");
+        h.assertTrue(PotionUtils.getMobEffects(standardMix.output()).stream().anyMatch(effect -> effect.getEffect()==MobEffects.NIGHT_VISION),
+                "Standard-only Goety brew transfers its effects");
+        h.assertTrue(PotionMixing.emptyBottleCount(standardMix,slots,stack -> stack.is(Items.PAPER))==2,
+                "Both a standard-only Goety brew and an ordinary potion return empty bottles");
+
+        ItemStack nativeOnly=new ItemStack(Items.PAPER);
+        customBrewEffect(nativeOnly,"effect.goety.harvest",20,0);
+        slots.set(0,nativeOnly);
+        var nativeOnlyMix=PotionMixing.mix(slots,stack -> stack.is(Items.PAPER));
+        h.assertTrue(nativeOnlyMix!=null&&nativeOnlyMix.residuals().size()==1
+                &&PotionUtils.getMobEffects(nativeOnlyMix.output()).stream().anyMatch(effect -> effect.getEffect()==AlchemyEffects.RESTORE.get()),
+                "A native-only Goety brew can accompany another standard potion");
+        h.assertTrue(PotionMixing.emptyBottleCount(nativeOnlyMix,slots,stack -> stack.is(Items.PAPER))==1,
+                "A native-only brew returns a residual brew, not an extra empty bottle");
+
+        slots.set(0,nativeOnly.copy());
+        slots.set(1,nativeOnly.copy());
+        h.assertTrue(PotionMixing.mix(slots,stack -> stack.is(Items.PAPER))==null,
+                "Native-only Goety brews without any standard effect produce no empty potion");
+
+        Collections.fill(slots,ItemStack.EMPTY);
+        ItemStack nativeA=new ItemStack(Items.PAPER);
+        customBrewEffect(nativeA,"effect.goety.harvest",20,2);
+        ItemStack nativeB=new ItemStack(Items.PAPER);
+        customBrewEffect(nativeB,"effect.goety.love",30,0);
+        slots.set(0,nativeA);
+        slots.set(1,nativeB);
+        slots.set(2,elixir);
+        var twoNativeMix=PotionMixing.mix(slots,stack -> stack.is(Items.PAPER));
+        h.assertTrue(twoNativeMix!=null&&twoNativeMix.residuals().size()==2,
+                "Two Goety brews produce two separate residual brews");
+        h.assertTrue(PotionMixing.emptyBottleCount(twoNativeMix,slots,stack -> stack.is(Items.PAPER))==1,
+                "Only the ordinary potion returns an empty bottle when two residual brews are produced");
+
+        Collections.fill(slots,ItemStack.EMPTY);
+        ItemStack infinite=new ItemStack(Items.PAPER);
+        standardPotionEffect(infinite,MobEffects.NIGHT_VISION,-1,0);
+        ItemStack finite=new ItemStack(Items.PAPER);
+        standardPotionEffect(finite,MobEffects.NIGHT_VISION,200,0);
+        slots.set(0,infinite);
+        slots.set(1,finite);
+        var infiniteMix=PotionMixing.mix(slots,stack -> stack.is(Items.PAPER));
+        h.assertTrue(infiniteMix!=null&&PotionUtils.getMobEffects(infiniteMix.output()).stream()
+                .anyMatch(effect -> effect.getEffect()==MobEffects.NIGHT_VISION&&effect.isInfiniteDuration()),
+                "An infinite-duration standard effect is not shortened by mixing");
         h.succeed();
     }
 @GameTest(template="alchemy_test") public static void cooldownAndPercentageRestoration(GameTestHelper h) {
