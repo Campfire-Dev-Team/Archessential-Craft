@@ -22,6 +22,8 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+// FUCK YOU ,ANTROPIC & DARIO
+
 @Mod(ArchessentialCraft.MOD_ID)
 public final class ArchessentialCraft {
     public static final String MOD_ID = "archessential";
