@@ -1,7 +1,7 @@
 # 元质工艺 · Archessential Craft
 
 [![CI](https://github.com/Campfire-Dev-Team/Archessential-Craft/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Campfire-Dev-Team/Archessential-Craft/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-3c8527.svg)](https://www.minecraft.net/)
 [![Forge 47.4.28](https://img.shields.io/badge/Forge-47.4.28-e04e14.svg)](https://files.minecraftforge.net/)
 [![Version 0.5.1](https://img.shields.io/badge/version-0.5.1-e6c229.svg)](docs/versions/0.5.1.md)
@@ -134,7 +134,7 @@ python tools/validate_resources.py
 
 ## 许可
 
-本项目代码采用 [MIT 许可](LICENSE)，构建出的 JAR 内包含许可文本。第三方组件与素材遵循各自许可，详见 [美术来源](src/main/resources/ART_CREDITS.txt)；可编辑的美术源文件保留在 `art_sources/`。
+本项目代码采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，SPDX 标识为 `LicenseRef-MITNC-1.0`，构建出的 JAR 内包含许可文本。它在 MIT 式许可条款上增加了第 2 条对 Anthropic, PBC 及其关联方等 Excluded Party 的限制，不是 OSI 开源许可。第三方组件与素材遵循各自许可，详见 [美术来源](src/main/resources/ART_CREDITS.txt)；可编辑的美术源文件保留在 `art_sources/`。
 
 ---
 
@@ -169,4 +169,4 @@ The JAR and release notes are written to `build/libs/`. Validation uses Python 3
 
 Reactors, modern mana factories, ley lines and concrete combat spells are not implemented; the research table, mana HUD art and first-join guide are still being reworked. Automated tests do not replace in-game visual and interaction checks.
 
-Project code is licensed under [MIT](LICENSE). Third-party components and art sources keep their own licenses; see [ART_CREDITS.txt](src/main/resources/ART_CREDITS.txt).
+Project code is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), SPDX identifier `LicenseRef-MITNC-1.0`; the license text is included in the JAR. It adds a Section 2 exclusion for Anthropic, PBC and its affiliates and related Excluded Parties to MIT-style terms and is not an OSI open-source license. Third-party components and art sources keep their own licenses; see [ART_CREDITS.txt](src/main/resources/ART_CREDITS.txt).
