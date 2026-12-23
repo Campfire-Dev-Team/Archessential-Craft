@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "ate_virulent_waste": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": [
+            "archessential:virulent_waste"
+          ]
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "archessential:virulent_waste"
+    },
+    "title": {
+      "translate": "advancements.archessential.virulent_waste.title"
+    },
+    "description": {
+      "translate": "advancements.archessential.virulent_waste.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "parent": "archessential:alchemy/observation"
+}

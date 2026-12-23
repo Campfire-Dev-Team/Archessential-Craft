@@ -1,0 +1,23 @@
+{
+  "criteria": {
+    "fooled": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "minecraft:totem_of_undying"
+    },
+    "title": {
+      "translate": "advancements.archessential.being_fooled.title"
+    },
+    "description": {
+      "translate": "advancements.archessential.being_fooled.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "parent": "archessential:alchemy/virulent_waste"
+}

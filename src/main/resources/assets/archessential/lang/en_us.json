@@ -41,6 +41,7 @@
   "item.archessential.phase_steel_ingot": "Phase Steel Ingot",
   "item.archessential.ember_brass_ingot": "Ember Brass Ingot",
   "item.archessential.inert_slag": "Inert Slag",
+  "item.archessential.virulent_waste": "Virulent waste",
   "item.archessential.restoration_elixir": "Restoration Elixir",
   "item.archessential.spellward_elixir": "Spellward Elixir",
   "item.archessential.cleansing_elixir": "Cleansing Tincture",
@@ -86,6 +87,10 @@
   "research.archessential.transmutation.description": "Observe and use alchemical equipment to record your knowledge.",
   "research.archessential.mixing": "The Art of Blending",
   "research.archessential.mixing.description": "Observe and use alchemical equipment to record your knowledge.",
+  "advancements.archessential.virulent_waste.title": "Bro...Why?",
+  "advancements.archessential.virulent_waste.description": "Try eating virulent waste",
+  "advancements.archessential.being_fooled.title": "Being fooled",
+  "advancements.archessential.being_fooled.description": "Die from virulent waste while carrying damage reduction or a Totem of Undying",
   "item.minecraft.potion.effect.restoration": "Restoration Elixir",
   "item.minecraft.splash_potion.effect.restoration": "Restoration Elixir",
   "item.minecraft.lingering_potion.effect.restoration": "Restoration Elixir",
@@ -125,5 +130,6 @@
   "message.archessential.crucible_added": "One material added. Supply heat beneath the crucible.",
   "message.archessential.crucible_hint": "Use material to insert, bottle to collect; sneak empty-handed to retrieve input",
   "item.archessential.residue_contents": "Condensed %s Essence",
-  "tooltip.archessential.residue": "Hold a glass bottle in the other hand and use to rebottle."
+  "tooltip.archessential.residue": "Hold a glass bottle in the other hand and use to rebottle.",
+  "tooltip.archessential.virulent_waste": "You're not really going to try eating this... are you?"
 }

@@ -23,6 +23,7 @@ public final class AlchemyContent {
     public static final RegistryObject<Item> COCKTAIL = ArchessentialCraft.ITEMS.register("alchemical_cocktail", () -> new PotionItem(new Item.Properties().stacksTo(16)) {
         @Override public String getDescriptionId(ItemStack stack) { return getDescriptionId(); }
     });
+    public static final RegistryObject<Item> VIRULENT_WASTE = ArchessentialCraft.ITEMS.register("virulent_waste", VirulentWasteItem::new);
     public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES = DeferredRegister.create(ForgeRegistries.RECIPE_TYPES, ArchessentialCraft.MOD_ID);
     public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, ArchessentialCraft.MOD_ID);
     public static final RegistryObject<RecipeType<AlchemyRecipe>> RECIPE_TYPE = RECIPE_TYPES.register("alchemy", () -> new RecipeType<>() {
@@ -38,6 +39,7 @@ public final class AlchemyContent {
         }
         for (String name : List.of("conductive_mithril_ingot", "phase_steel_ingot", "ember_brass_ingot", "inert_slag"))
             MATERIALS.put(name, ArchessentialCraft.ITEMS.register(name, () -> new Item(new Item.Properties())));
+        MATERIALS.put("virulent_waste", VIRULENT_WASTE);
         for (String name : AlchemyEffects.TYPES.keySet())
             ELIXIRS.put(name, ArchessentialCraft.ITEMS.register(name + "_elixir", () -> new ElixirItem(name)));
     }

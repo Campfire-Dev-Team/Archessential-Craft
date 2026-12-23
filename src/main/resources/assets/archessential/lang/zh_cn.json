@@ -41,6 +41,7 @@
   "item.archessential.phase_steel_ingot": "镇相钢锭",
   "item.archessential.ember_brass_ingot": "熔心黄铜锭",
   "item.archessential.inert_slag": "惰性渣",
+  "item.archessential.virulent_waste": "剧毒炉渣",
   "item.archessential.restoration_elixir": "回灵剂",
   "item.archessential.spellward_elixir": "护脉剂",
   "item.archessential.cleansing_elixir": "净化酊剂",
@@ -86,6 +87,10 @@
   "research.archessential.transmutation.description": "亲手观察并使用炼金设备，记录获得的知识。",
   "research.archessential.mixing": "调和之艺",
   "research.archessential.mixing.description": "亲手观察并使用炼金设备，记录获得的知识。",
+  "advancements.archessential.virulent_waste.title": "何意味？",
+  "advancements.archessential.virulent_waste.description": "尝试食用剧毒炉渣",
+  "advancements.archessential.being_fooled.title": "你的能力不生效了，惊喜吗？",
+  "advancements.archessential.being_fooled.description": "在有伤害减免类或不死图腾类物品的情况下被炉渣毒死",
   "item.minecraft.potion.effect.restoration": "回灵剂",
   "item.minecraft.splash_potion.effect.restoration": "回灵剂",
   "item.minecraft.lingering_potion.effect.restoration": "回灵剂",
@@ -125,5 +130,6 @@
   "message.archessential.crucible_added": "已投入一份原料；下方热源会分解它",
   "message.archessential.crucible_hint": "持原料右键投入 · 持玻璃瓶取出 · 潜行空手取回原料",
   "item.archessential.residue_contents": "凝结%s元质",
-  "tooltip.archessential.residue": "另一只手持玻璃瓶，右键重新装瓶。"
+  "tooltip.archessential.residue": "另一只手持玻璃瓶，右键重新装瓶。",
+  "tooltip.archessential.virulent_waste": "你不会真想吃吃看吧。。。"
 }
