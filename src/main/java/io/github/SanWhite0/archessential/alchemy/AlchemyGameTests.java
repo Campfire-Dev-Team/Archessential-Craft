@@ -479,7 +479,7 @@ public final class AlchemyGameTests {
                 "Eating restores twenty hunger and twenty saturation");
         assertEffect(h,p,MobEffects.CONFUSION,VirulentWasteItem.NAUSEA_TICKS,VirulentWasteItem.NAUSEA_AMPLIFIER);
         assertEffect(h,p,MobEffects.POISON,VirulentWasteItem.POISON_TICKS,VirulentWasteItem.POISON_AMPLIFIER);
-        assertEffect(h,p,MobEffects.WITHER,VirulentWasteItem.WITHER_TICKS,VirulentWasteItem.WITHER_AMPLIFIER);
+        assertEffect(h,p,MobEffects.WITHER,VirulentWasteItem.SUPPRESS_WITHER_TICKS,VirulentWasteItem.SUPPRESS_WITHER_AMPLIFIER);
         assertEffect(h,p,MobEffects.BLINDNESS,VirulentWasteItem.BLINDNESS_TICKS,0);
         assertEffect(h,p,MobEffects.MOVEMENT_SLOWDOWN,VirulentWasteItem.SLOWNESS_TICKS,VirulentWasteItem.SLOWNESS_AMPLIFIER);
         assertEffect(h,p,MobEffects.DIG_SLOWDOWN,VirulentWasteItem.MINING_FATIGUE_TICKS,VirulentWasteItem.MINING_FATIGUE_AMPLIFIER);
@@ -506,10 +506,31 @@ public final class AlchemyGameTests {
         target.setNoAi(true);
         target.setHealth(target.getMaxHealth());
         VirulentWasteItem.applyEffects(target);
+        var wounded=h.spawn(EntityType.VILLAGER,new BlockPos(4,2,2));
+        wounded.setNoAi(true);
+        wounded.setHealth(14.0F);
+        VirulentWasteItem.applyEffects(wounded);
+        for(long delay:new long[]{2,12,22,32,42,52}) h.runAfterDelay(delay,() -> {
+            if(wounded.isAlive()) wounded.heal(1.0F);
+        });
+        var doomed=h.spawn(EntityType.VILLAGER,new BlockPos(1,2,2));
+        doomed.setNoAi(true);
+        doomed.setHealth(13.0F);
+        VirulentWasteItem.applyEffects(doomed);
+        for(long delay:new long[]{2,12,22}) h.runAfterDelay(delay,() -> {
+            if(doomed.isAlive()) doomed.heal(1.0F);
+        });
+        h.runAfterDelay(55,() -> {
+            h.assertTrue(wounded.isAlive(),"Seven hearts is above two thirds of max health, so it is not executed");
+            h.assertTrue(wounded.getHealth()>0.0F&&wounded.getHealth()<=2.0F,
+                    "The non-execute branch suppresses health near the floor despite natural regeneration; health="+wounded.getHealth());
+        });
         h.runAfterDelay(160,() -> {
             h.assertTrue(target.isAlive(),"A full-health twenty-health target survives the toxin");
-            h.assertTrue(target.getHealth()>0.0F&&target.getHealth()<=10.0F,
-                    "The toxin is strong but nonlethal; remaining health="+target.getHealth());
+            h.assertTrue(target.getHealth()>0.0F&&target.getHealth()<=2.0F,
+                    "The toxin is strong but nonlethal above two thirds; remaining health="+target.getHealth());
+            h.assertTrue(wounded.isAlive(),"Seven hearts is not in the execute range and survives at low health");
+            h.assertTrue(!doomed.isAlive(),"Below two thirds of max health, natural regeneration cannot save the target from execution");
             h.succeed();
         });
     }
