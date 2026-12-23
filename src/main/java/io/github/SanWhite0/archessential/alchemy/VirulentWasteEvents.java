@@ -109,11 +109,11 @@ public final class VirulentWasteEvents {
     }
 
     static boolean qualifiesForBeingFooled(ServerPlayer player, DamageSource source) {
-        if (!source.is(DamageTypes.MAGIC) && !source.is(DamageTypes.WITHER)) return false;
+        if (!isVirulentDamage(player, source)) return false;
         var data = player.getPersistentData();
         long lastDamage = data.getLong(LAST_DAMAGE);
         long now = player.level().getGameTime();
-        return isActive(player) && lastDamage != 0 && now - lastDamage <= 2 && data.getBoolean(HAD_PROTECTION);
+        return lastDamage != 0 && now - lastDamage <= 2 && data.getBoolean(HAD_PROTECTION);
     }
 
     private VirulentWasteEvents() {}

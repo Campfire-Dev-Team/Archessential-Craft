@@ -34,7 +34,8 @@ public final class VirulentWasteItem extends Item {
 
     public VirulentWasteItem() {
         super(new Item.Properties().food(new FoodProperties.Builder()
-                .nutrition(20).saturationMod(1.0F).alwaysEat().build()));
+                // Vanilla saturation = nutrition * modifier * 2, so 0.5 restores 20 saturation.
+                .nutrition(20).saturationMod(0.5F).alwaysEat().build()));
     }
 
     @Override
@@ -45,6 +46,7 @@ public final class VirulentWasteItem extends Item {
     }
 
     static void applyEffects(LivingEntity entity) {
+        // Snapshot the tier when the food is eaten; suppression and execution do not switch mid-toxin.
         boolean execute = entity.getHealth() <= entity.getMaxHealth() * EXECUTE_HEALTH_FRACTION;
         VirulentWasteEvents.begin(entity, execute);
         entity.addEffect(new MobEffectInstance(MobEffects.CONFUSION, NAUSEA_TICKS, NAUSEA_AMPLIFIER));
