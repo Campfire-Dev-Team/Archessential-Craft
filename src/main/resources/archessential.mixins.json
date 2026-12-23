@@ -4,6 +4,6 @@
   "package": "io.github.SanWhite0.archessential.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "archessential.refmap.json",
-  "mixins": ["FireImmunityMixin", "LavaMovementMixin"],
+  "mixins": ["FireImmunityMixin", "LavaMovementMixin", "VirulentWasteTotemMixin"],
   "injectors": { "defaultRequire": 1 }
 }

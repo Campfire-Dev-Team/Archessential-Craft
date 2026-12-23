@@ -89,6 +89,8 @@
   "research.archessential.mixing.description": "亲手观察并使用炼金设备，记录获得的知识。",
   "advancements.archessential.virulent_waste.title": "何意味？",
   "advancements.archessential.virulent_waste.description": "尝试食用剧毒炉渣",
+  "advancements.archessential.being_fooled.title": "你的能力不生效了，惊喜吗？",
+  "advancements.archessential.being_fooled.description": "在有伤害减免类或不死图腾类物品的情况下被炉渣毒死",
   "item.minecraft.potion.effect.restoration": "回灵剂",
   "item.minecraft.splash_potion.effect.restoration": "回灵剂",
   "item.minecraft.lingering_potion.effect.restoration": "回灵剂",

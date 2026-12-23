@@ -41,6 +41,7 @@ public final class VirulentWasteItem extends Item {
     }
 
     static void applyEffects(LivingEntity entity) {
+        VirulentWasteEvents.begin(entity);
         entity.addEffect(new MobEffectInstance(MobEffects.CONFUSION, NAUSEA_TICKS, NAUSEA_AMPLIFIER));
         entity.addEffect(new MobEffectInstance(MobEffects.POISON, POISON_TICKS, POISON_AMPLIFIER));
         entity.addEffect(new MobEffectInstance(MobEffects.WITHER, WITHER_TICKS, WITHER_AMPLIFIER));

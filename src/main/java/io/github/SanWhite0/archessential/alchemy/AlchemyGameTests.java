@@ -483,6 +483,9 @@ public final class AlchemyGameTests {
         assertEffect(h,p,MobEffects.BLINDNESS,VirulentWasteItem.BLINDNESS_TICKS,0);
         assertEffect(h,p,MobEffects.MOVEMENT_SLOWDOWN,VirulentWasteItem.SLOWNESS_TICKS,VirulentWasteItem.SLOWNESS_AMPLIFIER);
         assertEffect(h,p,MobEffects.DIG_SLOWDOWN,VirulentWasteItem.MINING_FATIGUE_TICKS,VirulentWasteItem.MINING_FATIGUE_AMPLIFIER);
+        h.assertTrue(VirulentWasteEvents.isVirulentDamage(p,p.damageSources().magic())
+                &&VirulentWasteEvents.isVirulentDamage(p,p.damageSources().wither()),
+                "Both poison and wither damage sources are recognized while the slag toxin is active");
         List<net.minecraft.network.chat.Component> tooltip=new ArrayList<>();
         ItemStack sample=new ItemStack(AlchemyContent.VIRULENT_WASTE.get());
         sample.getItem().appendHoverText(sample,h.getLevel(),tooltip,TooltipFlag.NORMAL);
@@ -494,6 +497,10 @@ public final class AlchemyGameTests {
         h.assertTrue(advancement!=null,"Virulent waste advancement is loaded");
         h.assertTrue(advancement!=null&&advancement.getCriteria().containsKey("ate_virulent_waste"),
                 "Virulent waste advancement has its consume_item criterion");
+        var fooled=h.getLevel().getServer().getAdvancements().getAdvancement(
+                ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID,"alchemy/being_fooled"));
+        h.assertTrue(fooled!=null&&fooled.getCriteria().containsKey("fooled"),
+                "Being fooled advancement is loaded with its manual criterion");
 
         var target=h.spawn(EntityType.VILLAGER,new BlockPos(2,2,2));
         target.setNoAi(true);
@@ -503,6 +510,25 @@ public final class AlchemyGameTests {
             h.assertTrue(target.isAlive(),"A full-health twenty-health target survives the toxin");
             h.assertTrue(target.getHealth()>0.0F&&target.getHealth()<=10.0F,
                     "The toxin is strong but nonlethal; remaining health="+target.getHealth());
+            h.succeed();
+        });
+    }
+    @GameTest(template="alchemy_test",timeoutTicks=80) public static void virulentWasteBypassesProtections(GameTestHelper h) {
+        var resistant=h.spawn(EntityType.VILLAGER,new BlockPos(1,2,1));
+        resistant.setNoAi(true);
+        resistant.setHealth(2.0F);
+        resistant.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,200,4));
+        VirulentWasteItem.applyEffects(resistant);
+
+        var totem=h.spawn(EntityType.VILLAGER,new BlockPos(3,2,1));
+        totem.setNoAi(true);
+        totem.setHealth(2.0F);
+        totem.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.TOTEM_OF_UNDYING));
+        VirulentWasteItem.applyEffects(totem);
+
+        h.runAfterDelay(30,() -> {
+            h.assertTrue(!resistant.isAlive(),"Resistance V does not save a low-health target from virulent waste");
+            h.assertTrue(!totem.isAlive(),"A Totem of Undying does not save a low-health target from virulent waste");
             h.succeed();
         });
     }
