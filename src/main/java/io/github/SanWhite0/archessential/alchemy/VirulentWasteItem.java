@@ -18,9 +18,9 @@ public final class VirulentWasteItem extends Item {
     public static final int NAUSEA_TICKS = 600;
     public static final int NAUSEA_AMPLIFIER = 4;
     public static final int POISON_TICKS = 120;
-    public static final int POISON_AMPLIFIER = 1;
-    public static final int WITHER_TICKS = 60;
-    public static final int WITHER_AMPLIFIER = 2;
+    public static final int POISON_AMPLIFIER = 0;
+    public static final int WITHER_TICKS = 19;
+    public static final int WITHER_AMPLIFIER = 5;
     public static final int BLINDNESS_TICKS = 200;
     public static final int SLOWNESS_TICKS = 200;
     public static final int SLOWNESS_AMPLIFIER = 3;

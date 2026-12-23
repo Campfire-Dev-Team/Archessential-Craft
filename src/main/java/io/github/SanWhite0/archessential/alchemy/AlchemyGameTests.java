@@ -506,10 +506,18 @@ public final class AlchemyGameTests {
         target.setNoAi(true);
         target.setHealth(target.getMaxHealth());
         VirulentWasteItem.applyEffects(target);
+        var wounded=h.spawn(EntityType.VILLAGER,new BlockPos(4,2,2));
+        wounded.setNoAi(true);
+        wounded.setHealth(14.0F);
+        VirulentWasteItem.applyEffects(wounded);
+        for(long delay:new long[]{2,12,22}) h.runAfterDelay(delay,() -> {
+            if(wounded.isAlive()) wounded.heal(1.0F);
+        });
         h.runAfterDelay(160,() -> {
             h.assertTrue(target.isAlive(),"A full-health twenty-health target survives the toxin");
             h.assertTrue(target.getHealth()>0.0F&&target.getHealth()<=10.0F,
                     "The toxin is strong but nonlethal; remaining health="+target.getHealth());
+            h.assertTrue(!wounded.isAlive(),"Seven hearts plus natural regeneration cannot survive virulent waste");
             h.succeed();
         });
     }

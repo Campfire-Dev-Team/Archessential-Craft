@@ -71,6 +71,8 @@ public final class VirulentWasteEvents {
             entity.getPersistentData().putBoolean(HAD_PROTECTION, true);
         entity.getPersistentData().putLong(LAST_DAMAGE, entity.level().getGameTime());
         event.setAmount(1.0F);
+        // Wither VI ticks every tick; clear hurt cooldown so the short burst is delivered instead of throttled.
+        if (event.getSource().is(DamageTypes.WITHER)) entity.invulnerableTime = 0;
     }
 
     @SubscribeEvent
