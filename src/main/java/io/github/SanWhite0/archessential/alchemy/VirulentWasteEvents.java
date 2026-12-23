@@ -22,13 +22,16 @@ public final class VirulentWasteEvents {
     private static final String UNTIL = "archessential_virulent_waste_until";
     private static final String HAD_PROTECTION = "archessential_virulent_waste_protection";
     private static final String LAST_DAMAGE = "archessential_virulent_waste_last_damage";
+    private static final String EXECUTE = "archessential_virulent_waste_execute";
     private static final ResourceLocation BEING_FOOLED =
             ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID, "alchemy/being_fooled");
 
-    static void begin(LivingEntity entity) {
+    static void begin(LivingEntity entity, boolean execute) {
         var data = entity.getPersistentData();
         data.putLong(UNTIL, entity.level().getGameTime()
-                + Math.max(VirulentWasteItem.POISON_TICKS, VirulentWasteItem.WITHER_TICKS) + 5);
+                + Math.max(VirulentWasteItem.POISON_TICKS,
+                execute ? VirulentWasteItem.WITHER_TICKS : VirulentWasteItem.SUPPRESS_WITHER_TICKS) + 5);
+        data.putBoolean(EXECUTE, execute);
         data.putBoolean(HAD_PROTECTION, false);
         data.remove(LAST_DAMAGE);
     }
@@ -47,7 +50,9 @@ public final class VirulentWasteEvents {
         }
         if (source.is(DamageTypes.WITHER)) {
             MobEffectInstance wither = entity.getEffect(MobEffects.WITHER);
-            return wither != null && wither.getAmplifier() == VirulentWasteItem.WITHER_AMPLIFIER;
+            int expected = entity.getPersistentData().getBoolean(EXECUTE)
+                    ? VirulentWasteItem.WITHER_AMPLIFIER : VirulentWasteItem.SUPPRESS_WITHER_AMPLIFIER;
+            return wither != null && wither.getAmplifier() == expected;
         }
         return false;
     }
@@ -70,7 +75,10 @@ public final class VirulentWasteEvents {
         if (event.getAmount() < 1.0F || hasDamageReduction(entity, event.getSource()) || hasTotem(entity))
             entity.getPersistentData().putBoolean(HAD_PROTECTION, true);
         entity.getPersistentData().putLong(LAST_DAMAGE, entity.level().getGameTime());
-        event.setAmount(1.0F);
+        boolean execute = entity.getPersistentData().getBoolean(EXECUTE);
+        float damage = execute ? 1.0F
+                : Math.max(0.0F, Math.min(1.0F, entity.getHealth() - VirulentWasteItem.SUPPRESS_HEALTH_FLOOR));
+        event.setAmount(damage);
         // Wither VI ticks every tick; clear hurt cooldown so the short burst is delivered instead of throttled.
         if (event.getSource().is(DamageTypes.WITHER)) entity.invulnerableTime = 0;
     }

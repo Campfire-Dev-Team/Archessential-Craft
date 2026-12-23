@@ -21,6 +21,10 @@ public final class VirulentWasteItem extends Item {
     public static final int POISON_AMPLIFIER = 0;
     public static final int WITHER_TICKS = 19;
     public static final int WITHER_AMPLIFIER = 5;
+    public static final int SUPPRESS_WITHER_TICKS = 60;
+    public static final int SUPPRESS_WITHER_AMPLIFIER = 4;
+    public static final float EXECUTE_HEALTH_FRACTION = 2.0F / 3.0F;
+    public static final float SUPPRESS_HEALTH_FLOOR = 1.0F;
     public static final int BLINDNESS_TICKS = 200;
     public static final int SLOWNESS_TICKS = 200;
     public static final int SLOWNESS_AMPLIFIER = 3;
@@ -41,10 +45,13 @@ public final class VirulentWasteItem extends Item {
     }
 
     static void applyEffects(LivingEntity entity) {
-        VirulentWasteEvents.begin(entity);
+        boolean execute = entity.getHealth() <= entity.getMaxHealth() * EXECUTE_HEALTH_FRACTION;
+        VirulentWasteEvents.begin(entity, execute);
         entity.addEffect(new MobEffectInstance(MobEffects.CONFUSION, NAUSEA_TICKS, NAUSEA_AMPLIFIER));
         entity.addEffect(new MobEffectInstance(MobEffects.POISON, POISON_TICKS, POISON_AMPLIFIER));
-        entity.addEffect(new MobEffectInstance(MobEffects.WITHER, WITHER_TICKS, WITHER_AMPLIFIER));
+        entity.addEffect(new MobEffectInstance(MobEffects.WITHER,
+                execute ? WITHER_TICKS : SUPPRESS_WITHER_TICKS,
+                execute ? WITHER_AMPLIFIER : SUPPRESS_WITHER_AMPLIFIER));
         entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLINDNESS_TICKS, 0));
         entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOWNESS_TICKS, SLOWNESS_AMPLIFIER));
         entity.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, MINING_FATIGUE_TICKS, MINING_FATIGUE_AMPLIFIER));
