@@ -11,6 +11,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
@@ -47,6 +48,11 @@ public final class AlchemyGameTests {
         effect.putInt("Duration",duration);
         list.add(effect);
         stack.getOrCreateTag().put("CustomBrewEffects",list);
+    }
+    private static void assertEffect(GameTestHelper h,LivingEntity entity,MobEffect effect,int duration,int amplifier) {
+        MobEffectInstance actual=entity.getEffect(effect);
+        h.assertTrue(actual!=null&&actual.getDuration()==duration&&actual.getAmplifier()==amplifier,
+                "Unexpected "+effect.getDescriptionId()+" duration/amplifier: "+actual);
     }
     @GameTest(template="alchemy_test") public static void distillationAndCapacity(GameTestHelper h) {
         var m = machine(h,MachineKind.DISTILLER);
@@ -461,5 +467,43 @@ public final class AlchemyGameTests {
         p.getMainHandItem().getItem().use(h.getLevel(),p,hand);
         h.assertTrue(p.getMainHandItem().isEmpty() && Essences.amount(p.getOffhandItem())==7 && p.getOffhandItem().is(AlchemyContent.ESSENCE_BOTTLE.get()),"Rebottling preserves seven units and consumes one container");
         h.succeed();
+    }
+    @GameTest(template="alchemy_test",timeoutTicks=300) public static void virulentWasteIsToxicButSurvivable(GameTestHelper h) {
+        var p=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        p.setHealth(p.getMaxHealth());
+        p.getFoodData().setFoodLevel(0);
+        p.getFoodData().setSaturation(0.0F);
+        ItemStack waste=new ItemStack(AlchemyContent.VIRULENT_WASTE.get());
+        waste.getItem().finishUsingItem(waste,h.getLevel(),p);
+        h.assertTrue(p.getFoodData().getFoodLevel()==20&&p.getFoodData().getSaturationLevel()==20.0F,
+                "Eating restores twenty hunger and twenty saturation");
+        assertEffect(h,p,MobEffects.CONFUSION,VirulentWasteItem.NAUSEA_TICKS,VirulentWasteItem.NAUSEA_AMPLIFIER);
+        assertEffect(h,p,MobEffects.POISON,VirulentWasteItem.POISON_TICKS,VirulentWasteItem.POISON_AMPLIFIER);
+        assertEffect(h,p,MobEffects.WITHER,VirulentWasteItem.WITHER_TICKS,VirulentWasteItem.WITHER_AMPLIFIER);
+        assertEffect(h,p,MobEffects.BLINDNESS,VirulentWasteItem.BLINDNESS_TICKS,0);
+        assertEffect(h,p,MobEffects.MOVEMENT_SLOWDOWN,VirulentWasteItem.SLOWNESS_TICKS,VirulentWasteItem.SLOWNESS_AMPLIFIER);
+        assertEffect(h,p,MobEffects.DIG_SLOWDOWN,VirulentWasteItem.MINING_FATIGUE_TICKS,VirulentWasteItem.MINING_FATIGUE_AMPLIFIER);
+        List<net.minecraft.network.chat.Component> tooltip=new ArrayList<>();
+        ItemStack sample=new ItemStack(AlchemyContent.VIRULENT_WASTE.get());
+        sample.getItem().appendHoverText(sample,h.getLevel(),tooltip,TooltipFlag.NORMAL);
+        h.assertTrue(tooltip.size()==1&&tooltip.get(0).getStyle().getColor()!=null
+                &&tooltip.get(0).getStyle().getColor().getValue()==0xAAAAAA,"Virulent waste tooltip is gray");
+
+        var advancement=h.getLevel().getServer().getAdvancements().getAdvancement(
+                ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID,"alchemy/virulent_waste"));
+        h.assertTrue(advancement!=null,"Virulent waste advancement is loaded");
+        h.assertTrue(advancement!=null&&advancement.getCriteria().containsKey("ate_virulent_waste"),
+                "Virulent waste advancement has its consume_item criterion");
+
+        var target=h.spawn(EntityType.VILLAGER,new BlockPos(2,2,2));
+        target.setNoAi(true);
+        target.setHealth(target.getMaxHealth());
+        VirulentWasteItem.applyEffects(target);
+        h.runAfterDelay(160,() -> {
+            h.assertTrue(target.isAlive(),"A full-health twenty-health target survives the toxin");
+            h.assertTrue(target.getHealth()>0.0F&&target.getHealth()<=10.0F,
+                    "The toxin is strong but nonlethal; remaining health="+target.getHealth());
+            h.succeed();
+        });
     }
 }
