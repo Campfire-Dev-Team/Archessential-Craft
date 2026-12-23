@@ -553,4 +553,17 @@ public final class AlchemyGameTests {
             h.succeed();
         });
     }
+    @GameTest(template="alchemy_test",timeoutTicks=80) public static void virulentWasteAwardsBeingFooled(GameTestHelper h) {
+        var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        player.setHealth(13.0F);
+        player.getInventory().setItem(1,new ItemStack(Items.TOTEM_OF_UNDYING));
+        VirulentWasteItem.applyEffects(player);
+        var source=player.damageSources().wither();
+        var damage=new net.minecraftforge.event.entity.living.LivingDamageEvent(player,source,0.75F);
+        VirulentWasteEvents.onLivingDamage(damage);
+        h.assertTrue(damage.getAmount()==1.0F,"Fatal virulent damage ignores protection");
+        h.assertTrue(VirulentWasteEvents.qualifiesForBeingFooled(player,source),
+                "Being fooled qualification counts a Totem of Undying carried anywhere in the player's inventory");
+        h.succeed();
+    }
 }

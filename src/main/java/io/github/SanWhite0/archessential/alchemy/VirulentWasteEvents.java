@@ -9,6 +9,8 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
@@ -32,7 +34,7 @@ public final class VirulentWasteEvents {
                 + Math.max(VirulentWasteItem.POISON_TICKS,
                 execute ? VirulentWasteItem.WITHER_TICKS : VirulentWasteItem.SUPPRESS_WITHER_TICKS) + 5);
         data.putBoolean(EXECUTE, execute);
-        data.putBoolean(HAD_PROTECTION, false);
+        data.putBoolean(HAD_PROTECTION, hasTotem(entity));
         data.remove(LAST_DAMAGE);
     }
 
@@ -64,8 +66,15 @@ public final class VirulentWasteEvents {
     }
 
     private static boolean hasTotem(LivingEntity entity) {
-        return entity.getMainHandItem().is(Items.TOTEM_OF_UNDYING)
-                || entity.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
+        if (entity.getMainHandItem().is(Items.TOTEM_OF_UNDYING)
+                || entity.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) return true;
+        if (entity instanceof Player player) {
+            for (ItemStack stack : player.getInventory().items)
+                if (stack.is(Items.TOTEM_OF_UNDYING)) return true;
+            for (ItemStack stack : player.getInventory().offhand)
+                if (stack.is(Items.TOTEM_OF_UNDYING)) return true;
+        }
+        return false;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -81,19 +90,30 @@ public final class VirulentWasteEvents {
         event.setAmount(damage);
         // Wither VI ticks every tick; clear hurt cooldown so the short burst is delivered instead of throttled.
         if (event.getSource().is(DamageTypes.WITHER)) entity.invulnerableTime = 0;
+        if (execute && entity instanceof ServerPlayer player && entity.getHealth() <= damage
+                && entity.getPersistentData().getBoolean(HAD_PROTECTION)) {
+            awardBeingFooled(player);
+        }
     }
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        DamageSource source = event.getSource();
-        if (!source.is(DamageTypes.MAGIC) && !source.is(DamageTypes.WITHER)) return;
+        if (!qualifiesForBeingFooled(player, event.getSource())) return;
+        awardBeingFooled(player);
+    }
+
+    private static void awardBeingFooled(ServerPlayer player) {
+        Advancement advancement = player.getServer().getAdvancements().getAdvancement(BEING_FOOLED);
+        if (advancement != null) player.getAdvancements().award(advancement, "fooled");
+    }
+
+    static boolean qualifiesForBeingFooled(ServerPlayer player, DamageSource source) {
+        if (!source.is(DamageTypes.MAGIC) && !source.is(DamageTypes.WITHER)) return false;
         var data = player.getPersistentData();
         long lastDamage = data.getLong(LAST_DAMAGE);
         long now = player.level().getGameTime();
-        if (!isActive(player) || lastDamage == 0 || now - lastDamage > 1 || !data.getBoolean(HAD_PROTECTION)) return;
-        Advancement advancement = player.getServer().getAdvancements().getAdvancement(BEING_FOOLED);
-        if (advancement != null) player.getAdvancements().award(advancement, "fooled");
+        return isActive(player) && lastDamage != 0 && now - lastDamage <= 2 && data.getBoolean(HAD_PROTECTION);
     }
 
     private VirulentWasteEvents() {}
