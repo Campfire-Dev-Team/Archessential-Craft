@@ -469,11 +469,15 @@ public final class AlchemyGameTests {
         h.succeed();
     }
     @GameTest(template="alchemy_test",timeoutTicks=300) public static void virulentWasteIsToxicButSurvivable(GameTestHelper h) {
-        var p=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+        var p=net.minecraftforge.common.util.FakePlayerFactory.get(h.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"virulent_food_test"));
         p.setHealth(p.getMaxHealth());
         p.getFoodData().setFoodLevel(0);
         p.getFoodData().setSaturation(0.0F);
         ItemStack waste=new ItemStack(AlchemyContent.VIRULENT_WASTE.get());
+        var food=waste.getFoodProperties(p);
+        h.assertTrue(food!=null&&food.getNutrition()==20&&food.getSaturationModifier()==0.5F,
+                "Virulent waste stores 20 nutrition and the modifier for 20 saturation (0.5)");
         waste.getItem().finishUsingItem(waste,h.getLevel(),p);
         h.assertTrue(p.getFoodData().getFoodLevel()==20&&p.getFoodData().getSaturationLevel()==20.0F,
                 "Eating restores twenty hunger and twenty saturation");
@@ -553,8 +557,9 @@ public final class AlchemyGameTests {
             h.succeed();
         });
     }
-    @GameTest(template="alchemy_test",timeoutTicks=80) public static void virulentWasteAwardsBeingFooled(GameTestHelper h) {
-        var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(h.getLevel());
+    @GameTest(template="alchemy_test",timeoutTicks=80) public static void virulentWasteQualifiesForBeingFooled(GameTestHelper h) {
+        var player=net.minecraftforge.common.util.FakePlayerFactory.get(h.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"virulent_award_test"));
         player.setHealth(13.0F);
         player.getInventory().setItem(1,new ItemStack(Items.TOTEM_OF_UNDYING));
         VirulentWasteItem.applyEffects(player);
@@ -564,6 +569,8 @@ public final class AlchemyGameTests {
         h.assertTrue(damage.getAmount()==1.0F,"Fatal virulent damage ignores protection");
         h.assertTrue(VirulentWasteEvents.qualifiesForBeingFooled(player,source),
                 "Being fooled qualification counts a Totem of Undying carried anywhere in the player's inventory");
+        h.assertTrue(!VirulentWasteEvents.qualifiesForBeingFooled(player,player.damageSources().generic()),
+                "Being fooled is limited to the slag's poison/wither damage");
         h.succeed();
     }
 }
