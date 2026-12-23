@@ -501,10 +501,14 @@ public final class AlchemyGameTests {
         h.assertTrue(advancement!=null,"Virulent waste advancement is loaded");
         h.assertTrue(advancement!=null&&advancement.getCriteria().containsKey("ate_virulent_waste"),
                 "Virulent waste advancement has its consume_item criterion");
+        h.assertTrue(advancement!=null&&advancement.getDisplay()!=null&&advancement.getDisplay().shouldAnnounceChat(),
+                "Virulent waste advancement announces to chat");
         var fooled=h.getLevel().getServer().getAdvancements().getAdvancement(
                 ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID,"alchemy/being_fooled"));
         h.assertTrue(fooled!=null&&fooled.getCriteria().containsKey("fooled"),
                 "Being fooled advancement is loaded with its manual criterion");
+        h.assertTrue(fooled!=null&&fooled.getDisplay()!=null&&fooled.getDisplay().shouldAnnounceChat(),
+                "Being fooled advancement announces to chat");
 
         var target=h.spawn(EntityType.VILLAGER,new BlockPos(2,2,2));
         target.setNoAi(true);
