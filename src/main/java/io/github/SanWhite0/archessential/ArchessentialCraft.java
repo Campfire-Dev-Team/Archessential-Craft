@@ -60,6 +60,8 @@ public final class ArchessentialCraft {
     public ArchessentialCraft(FMLJavaModLoadingContext context) {
         IEventBus bus = context.getModEventBus();
         io.github.SanWhite0.archessential.alchemy.AlchemyContent.register(context);
+        io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent.register();
+        bus.addListener(io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent::commonSetup);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
