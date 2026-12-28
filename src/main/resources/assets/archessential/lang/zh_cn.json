@@ -39,6 +39,8 @@
   "block.archessential.potion_mixer": "调和台",
   "block.archessential.multiblock_test_controller": "多方块测试控制器",
   "block.archessential.multiblock_test_tier_controller": "多方块升级测试控制器",
+  "block.archessential.multiblock_test_item_port": "多方块测试物品端口",
+  "block.archessential.multiblock_test_line_controller": "多方块重叠测试控制器",
   "item.archessential.conductive_mithril_ingot": "导魔秘银锭",
   "item.archessential.phase_steel_ingot": "镇相钢锭",
   "item.archessential.ember_brass_ingot": "熔心黄铜锭",

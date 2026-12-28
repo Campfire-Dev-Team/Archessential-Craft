@@ -101,7 +101,7 @@ python tools/validate_resources.py
 .\gradlew17.ps1 runGameTestServer
 ```
 
-`./gradlew --no-daemon build runGameTestServer` 会运行全部 31 项 Forge GameTest。本地 JDK、Gradle 缓存和运行目录不纳入 Git；客户端视觉测试使用 `run-visual/`，自动测试使用 `run-gametest/`。
+`./gradlew --no-daemon build runGameTestServer` 会运行全部 36 项 Forge GameTest。本地 JDK、Gradle 缓存和运行目录不纳入 Git；客户端视觉测试使用 `run-visual/`，自动测试使用 `run-gametest/`。
 
 ## 开发
 
@@ -116,13 +116,13 @@ python tools/validate_resources.py
 | `tools/` | 资源校验与已验收素材的导出脚本 |
 | `docs/` | 设计、使用验收、版本说明与开发交接 |
 
-首次接手先读 [开发交接](docs/开发交接.md) 和 [贡献流程](CONTRIBUTING.md)。目前有 31 项 Forge GameTest，放置在主源码中供 Forge 发现；CI 依次执行资源校验、构建、GameTest，并上传 JAR 和同版本发布说明。每次修改 `gradle.properties` 的 `mod_version` 时，必须在 `docs/versions/` 添加同名说明（中文在前、英文在后），否则构建会失败；推送 `v<版本>` 标签会触发草稿 Release。
+首次接手先读 [开发交接](docs/开发交接.md) 和 [贡献流程](CONTRIBUTING.md)。目前有 36 项 Forge GameTest，放置在主源码中供 Forge 发现；CI 依次执行资源校验、构建、GameTest，并上传 JAR 和同版本发布说明。每次修改 `gradle.properties` 的 `mod_version` 时，必须在 `docs/versions/` 添加同名说明（中文在前、英文在后），否则构建会失败；推送 `v<版本>` 标签会触发草稿 Release。
 
 进一步阅读：
 
 - [模组框架设计](docs/模组框架设计.md)、[炼金学与自动化设计](docs/炼金学与自动化设计.md)（长期方向，规划不等于已实现）
-- [多方块框架](docs/多方块框架.md)（固定图案识别与生命周期层，含 tier 升级和固定位置可选模块基础）与[多方块结构实现研究](docs/多方块结构实现研究.md)（设计依据）
-- [多方块 API 扩展清单](docs/多方块API扩展清单.md)（P0 已完成；剩余 I/O、性能与模块约束待办）
+- [多方块框架](docs/多方块框架.md)（固定图案识别与生命周期层，含 tier 升级、可选模块、能力门禁、端口代理和结构所有权）与[多方块结构实现研究](docs/多方块结构实现研究.md)（设计依据）
+- [多方块 API 扩展清单](docs/多方块API扩展清单.md)（P0/P1 已完成；剩余性能、同步与模块约束待办）
 - [炼金学 0.5.0 使用与验收](docs/炼金学0.5.0使用与验收.md)（操作、自动化接口与配方格式）
 - [首个测试版发布前整改清单](docs/首个测试版发布前整改清单.md)（剩余工作）
 - [0.5.1 更新说明](docs/versions/0.5.1.md) 与 [0.5.0 实机验收记录](docs/0.5.0实机验收记录.md)
@@ -165,7 +165,7 @@ cd Archessential-Craft
 ./gradlew --no-daemon build runGameTestServer
 ```
 
-The JAR and release notes are written to `build/libs/`. Validation uses Python 3: `python tools/validate_resources.py`. See [development handover](docs/开发交接.md) and [CONTRIBUTING](CONTRIBUTING.md) for the project layout, PR workflow and the 31 GameTests.
+The JAR and release notes are written to `build/libs/`. Validation uses Python 3: `python tools/validate_resources.py`. See [development handover](docs/开发交接.md) and [CONTRIBUTING](CONTRIBUTING.md) for the project layout, PR workflow and the 36 GameTests.
 
 ### Status and license
 

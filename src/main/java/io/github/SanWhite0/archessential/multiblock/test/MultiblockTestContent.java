@@ -4,13 +4,18 @@ import io.github.SanWhite0.archessential.ArchessentialCraft;
 import io.github.SanWhite0.archessential.multiblock.MultiblockDefinition;
 import io.github.SanWhite0.archessential.multiblock.MultiblockFamily;
 import io.github.SanWhite0.archessential.multiblock.MultiblockPattern;
+import io.github.SanWhite0.archessential.multiblock.MultiblockPortBlock;
+import io.github.SanWhite0.archessential.multiblock.MultiblockPortBlockEntity;
+import io.github.SanWhite0.archessential.multiblock.MultiblockPortKind;
 import io.github.SanWhite0.archessential.multiblock.MultiblockRegistry;
 import io.github.SanWhite0.archessential.multiblock.TierDefinition;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -25,6 +30,8 @@ public final class MultiblockTestContent {
             ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID, "test_hollow_cube");
     public static final ResourceLocation TIER_FAMILY_ID =
             ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID, "test_tier_family");
+    public static final ResourceLocation LINE_DEFINITION_ID =
+            ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID, "test_line");
 
     public static final RegistryObject<Block> CONTROLLER = ArchessentialCraft.BLOCKS.register(
             "multiblock_test_controller",
@@ -38,6 +45,20 @@ public final class MultiblockTestContent {
     public static final RegistryObject<BlockEntityType<MultiblockTestTierControllerEntity>> TIER_CONTROLLER_ENTITY =
             ArchessentialCraft.BLOCK_ENTITIES.register("multiblock_test_tier_controller",
                     () -> BlockEntityType.Builder.of(MultiblockTestTierControllerEntity::new, TIER_CONTROLLER.get()).build(null));
+    public static final RegistryObject<Block> ITEM_PORT = ArchessentialCraft.BLOCKS.register(
+            "multiblock_test_item_port",
+            () -> new MultiblockPortBlock(MultiblockPortKind.ITEM, MultiblockTestContent::portEntityType,
+                    BlockBehaviour.Properties.of().strength(2.0F).noOcclusion()));
+    public static final RegistryObject<BlockEntityType<MultiblockPortBlockEntity>> PORT_ENTITY =
+            ArchessentialCraft.BLOCK_ENTITIES.register("multiblock_test_item_port",
+                    () -> BlockEntityType.Builder.of(MultiblockTestContent::newPortEntity,
+                            ITEM_PORT.get()).build(null));
+    public static final RegistryObject<Block> LINE_CONTROLLER = ArchessentialCraft.BLOCKS.register(
+            "multiblock_test_line_controller",
+            () -> new MultiblockTestLineControllerBlock(BlockBehaviour.Properties.of().strength(2.0F).noOcclusion()));
+    public static final RegistryObject<BlockEntityType<MultiblockTestLineControllerEntity>> LINE_CONTROLLER_ENTITY =
+            ArchessentialCraft.BLOCK_ENTITIES.register("multiblock_test_line_controller",
+                    () -> BlockEntityType.Builder.of(MultiblockTestLineControllerEntity::new, LINE_CONTROLLER.get()).build(null));
 
     private static boolean definitionRegistered;
 
@@ -54,6 +75,12 @@ public final class MultiblockTestContent {
         if (definitionRegistered) return;
         MultiblockPattern pattern = hollowCubeWithOptionalCore(CONTROLLER.get());
         MultiblockRegistry.register(new MultiblockDefinition(DEFINITION_ID, pattern));
+        MultiblockPattern line = MultiblockPattern.builder()
+                .where('C', LINE_CONTROLLER.get())
+                .where('F', Blocks.IRON_BLOCK)
+                .layer("CFF")
+                .build();
+        MultiblockRegistry.register(new MultiblockDefinition(LINE_DEFINITION_ID, line));
 
         // Reference tier family: the controller stays in place; frame and marker blocks define the tier.
         MultiblockFamily family = new MultiblockFamily(TIER_FAMILY_ID, List.of(
@@ -75,10 +102,19 @@ public final class MultiblockTestContent {
                 .where('A', Blocks.AIR)
                 .where('C', controller)
                 .optional("core", 'T', Blocks.DIAMOND_BLOCK)
+                .optional("port", 'P', ITEM_PORT.get())
                 .layer("FFF", "FCF", "FFF")
                 .layer("FGF", "FTF", "FFF")
-                .layer("FFF", "FAF", "FFF")
+                .layer("FFF", "FPF", "FFF")
                 .build();
+    }
+
+    private static BlockEntityType<? extends MultiblockPortBlockEntity> portEntityType() {
+        return PORT_ENTITY.get();
+    }
+
+    private static MultiblockPortBlockEntity newPortEntity(BlockPos pos, BlockState state) {
+        return new MultiblockPortBlockEntity(portEntityType(), pos, state);
     }
 
     private static MultiblockPattern hollowCube(Block controller, Block frame, Block marker) {

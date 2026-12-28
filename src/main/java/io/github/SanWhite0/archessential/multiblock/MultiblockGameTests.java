@@ -4,6 +4,7 @@ import io.github.SanWhite0.archessential.ArchessentialCraft;
 import io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent;
 import io.github.SanWhite0.archessential.multiblock.test.MultiblockTestControllerBlock;
 import io.github.SanWhite0.archessential.multiblock.test.MultiblockTestControllerEntity;
+import io.github.SanWhite0.archessential.multiblock.test.MultiblockTestLineControllerEntity;
 import io.github.SanWhite0.archessential.multiblock.test.MultiblockTestTierControllerBlock;
 import io.github.SanWhite0.archessential.multiblock.test.MultiblockTestTierControllerEntity;
 import net.minecraft.core.BlockPos;
@@ -16,11 +17,18 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.items.ItemStackHandler;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @GameTestHolder(ArchessentialCraft.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -208,6 +216,10 @@ public final class MultiblockGameTests {
             h.assertTrue(first.lastMatch() != null && first.lastMatch().tier() == 1 && first.currentTier() == 1,
                     "Tier-1 is the highest matching candidate initially");
             h.assertTrue(first.tierChanges() == 0, "Initial formation does not fire onTierChanged");
+            var tierCapability = first.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP);
+            h.assertTrue(tierCapability.isPresent() && tierCapability.orElseThrow(IllegalStateException::new)
+                            .insertItem(0, new ItemStack(Items.IRON_INGOT, 2), false).isEmpty(),
+                    "The formed tier controller exposes its gated inventory");
 
             replaceStructure(h, tier2.pattern(), MultiblockTestContent.TIER_CONTROLLER.get(),
                     Blocks.DIAMOND_BLOCK, Blocks.EMERALD_BLOCK);
@@ -218,6 +230,9 @@ public final class MultiblockGameTests {
                                 && upgraded.lastMatch() != null && upgraded.lastMatch().tier() == 2,
                         "Replacing the structure blocks selects the higher tier while staying FORMED");
                 h.assertTrue(upgraded.tierChanges() == 1, "Tier upgrade fires onTierChanged exactly once");
+                h.assertTrue(tierCapability.isPresent() && upgraded.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP)
+                                .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 2,
+                        "Tier upgrade keeps the capability reference and inventory contents without duplication");
 
                 replaceStructure(h, tier1.pattern(), MultiblockTestContent.TIER_CONTROLLER.get(),
                         Blocks.IRON_BLOCK, Blocks.GOLD_BLOCK);
@@ -227,7 +242,28 @@ public final class MultiblockGameTests {
                     h.assertTrue(downgraded != null && downgraded.isFormed() && downgraded.currentTier() == 1,
                             "Removing the higher tier falls back to the matching lower tier");
                     h.assertTrue(downgraded.tierChanges() == 2, "Tier downgrade fires onTierChanged once more");
-                    h.succeed();
+                    h.assertTrue(tierCapability.isPresent() && downgraded.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                                    .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 2,
+                            "Tier downgrade keeps the inventory and capability alive");
+                    h.setBlock(NORTH_MARKER, Blocks.AIR.defaultBlockState());
+                    h.runAfterDelay(2, () -> {
+                        var broken = tierController(h);
+                        h.assertTrue(broken == first && !broken.isFormed(),
+                                "Removing a tier-1 frame block unforms the controller");
+                        h.assertTrue(!broken.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent()
+                                        && !tierCapability.isPresent(),
+                                "An unformed transition hides and invalidates the gated capability");
+                        h.setBlock(NORTH_MARKER, Blocks.GOLD_BLOCK.defaultBlockState());
+                        h.runAfterDelay(2, () -> {
+                            var restored = tierController(h);
+                            h.assertTrue(restored == first && restored.isFormed() && restored.currentTier() == 1,
+                                    "Restoring the tier-1 marker re-forms tier 1");
+                            h.assertTrue(restored.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                                            .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 2,
+                                    "Unforming and re-forming keeps the inventory without dropping or duplicating it");
+                            h.succeed();
+                        });
+                    });
                 });
             });
         });
@@ -331,6 +367,208 @@ public final class MultiblockGameTests {
                         .anyMatch(mismatch -> mismatch.worldPos().equals(capA)),
                 "A wrong block in an optional cell is a mismatch at that position");
         h.succeed();
+    }
+
+    @GameTest(template = "alchemy_test")
+    public static void multiblockCapabilityGateHandlesSidesAndInvalidation(GameTestHelper h) {
+        boolean[] open = {true};
+        MultiblockCapabilityGate gate = new MultiblockCapabilityGate(() -> open[0]);
+        ItemStackHandler items = new ItemStackHandler(1);
+        FluidTank tank = new FluidTank(1000);
+        gate.register(ForgeCapabilities.ITEM_HANDLER, () -> items);
+        gate.register(ForgeCapabilities.FLUID_HANDLER, Direction.UP, () -> tank);
+        var itemUp = gate.get(ForgeCapabilities.ITEM_HANDLER, Direction.UP);
+        var itemNull = gate.get(ForgeCapabilities.ITEM_HANDLER, null);
+        var fluidUp = gate.get(ForgeCapabilities.FLUID_HANDLER, Direction.UP);
+        h.assertTrue(itemUp.isPresent() && itemUp.orElseThrow(IllegalStateException::new) == items
+                        && itemNull.isPresent() && itemNull.orElseThrow(IllegalStateException::new) == items,
+                "A side-less registration is a wildcard, including null-side queries");
+        h.assertTrue(fluidUp.isPresent() && fluidUp.orElseThrow(IllegalStateException::new) == tank,
+                "A sided registration serves its exact side");
+        h.assertTrue(!gate.get(ForgeCapabilities.FLUID_HANDLER, Direction.DOWN).isPresent()
+                        && !gate.get(ForgeCapabilities.FLUID_HANDLER, null).isPresent(),
+                "A sided registration does not leak to other sides");
+        open[0] = false;
+        gate.invalidate();
+        h.assertTrue(!itemUp.isPresent() && !itemNull.isPresent() && !fluidUp.isPresent(),
+                "Closing and invalidating drops every previously handed out view");
+        h.assertTrue(!gate.get(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent(),
+                "A closed gate resolves nothing");
+        open[0] = true;
+        var recreated = gate.get(ForgeCapabilities.ITEM_HANDLER, Direction.UP);
+        h.assertTrue(recreated.isPresent() && recreated != itemUp
+                        && recreated.orElseThrow(IllegalStateException::new) == items,
+                "Reopening creates a fresh LazyOptional backed by the provider");
+        h.succeed();
+    }
+
+    @GameTest(template = "alchemy_test")
+    public static void multiblockItemIoEnforcesRolesAndReservations(GameTestHelper h) {
+        ItemStackHandler internal = new ItemStackHandler(3);
+        boolean[] locked = {false};
+        MultiblockItemIo view = new MultiblockItemIo(internal,
+                List.of(MultiblockItemIo.SlotRole.INPUT, MultiblockItemIo.SlotRole.OUTPUT, MultiblockItemIo.SlotRole.BOTH),
+                slot -> locked[0] && slot == 2);
+        h.assertTrue(view.getSlots() == 3 && view.role(0) == MultiblockItemIo.SlotRole.INPUT,
+                "The external view keeps one role per internal slot");
+        h.assertTrue(view.insertItem(0, new ItemStack(Items.IRON_INGOT, 4), false).isEmpty()
+                        && view.getStackInSlot(0).getCount() == 4,
+                "An INPUT slot accepts external inserts");
+        h.assertTrue(view.extractItem(0, 1, false).isEmpty() && internal.getStackInSlot(0).getCount() == 4,
+                "An INPUT slot cannot be extracted externally");
+        h.assertTrue(view.insertItem(1, new ItemStack(Items.GOLD_INGOT), false).getCount() == 1
+                        && internal.getStackInSlot(1).isEmpty(),
+                "An OUTPUT slot rejects external inserts");
+        internal.setStackInSlot(1, new ItemStack(Items.GOLD_INGOT, 2));
+        h.assertTrue(view.extractItem(1, 2, false).getCount() == 2 && internal.getStackInSlot(1).isEmpty(),
+                "An OUTPUT slot can be extracted externally");
+        h.assertTrue(view.insertItem(2, new ItemStack(Items.DIAMOND, 2), false).isEmpty()
+                        && internal.getStackInSlot(2).getCount() == 2,
+                "A BOTH slot accepts external inserts");
+        locked[0] = true;
+        h.assertTrue(view.insertItem(2, new ItemStack(Items.DIAMOND), false).getCount() == 1
+                        && view.extractItem(2, 1, false).isEmpty()
+                        && !view.isItemValid(2, new ItemStack(Items.DIAMOND)),
+                "A reserved slot rejects inserts, extraction and validation");
+        locked[0] = false;
+        h.assertTrue(view.extractItem(2, 2, false).getCount() == 2,
+                "Releasing the reservation reopens the slot");
+        boolean rejected = false;
+        try {
+            new MultiblockItemIo(internal, List.of(MultiblockItemIo.SlotRole.INPUT));
+        } catch (IllegalArgumentException expected) {
+            rejected = true;
+        }
+        h.assertTrue(rejected, "A role list that does not match the internal slot count is rejected");
+        h.succeed();
+    }
+
+    @GameTest(template = "alchemy_test")
+    public static void multiblockTransfersCommitOnlyWhenEverythingFits(GameTestHelper h) {
+        var oneSlot = new ItemStackHandler(1);
+        List<ItemStack> tooMany = List.of(new ItemStack(Items.STONE, 32), new ItemStack(Items.DIRT, 64));
+        h.assertTrue(!MultiblockTransfers.canInsertItems(oneSlot, tooMany)
+                        && !MultiblockTransfers.insertItems(oneSlot, tooMany) && oneSlot.getStackInSlot(0).isEmpty(),
+                "An item batch that does not fit all slots is rejected before any insertion");
+        var twoSlots = new ItemStackHandler(2);
+        h.assertTrue(MultiblockTransfers.canInsertItems(twoSlots, tooMany)
+                        && MultiblockTransfers.insertItems(twoSlots, tooMany)
+                        && twoSlots.getStackInSlot(0).getCount() == 32 && twoSlots.getStackInSlot(1).getCount() == 64,
+                "An item batch plans cumulatively across slots and then commits");
+        var outputOnly = new MultiblockItemIo(oneSlot, List.of(MultiblockItemIo.SlotRole.OUTPUT));
+        h.assertTrue(!MultiblockTransfers.insertItems(outputOnly, List.of(new ItemStack(Items.STONE)))
+                        && oneSlot.getStackInSlot(0).isEmpty(),
+                "A view with no insertable slot rejects the batch");
+
+        FluidTank tank = new FluidTank(1000);
+        h.assertTrue(tank.fill(new FluidStack(Fluids.WATER, 600), IFluidHandler.FluidAction.EXECUTE) == 600,
+                "The test tank accepts its first fill");
+        h.assertTrue(!MultiblockTransfers.canFillFluid(tank, new FluidStack(Fluids.WATER, 600))
+                        && !MultiblockTransfers.fillFluid(tank, new FluidStack(Fluids.WATER, 600))
+                        && tank.getFluidAmount() == 600,
+                "A fluid amount larger than the remaining capacity is rejected without filling");
+        h.assertTrue(MultiblockTransfers.fillFluid(tank, new FluidStack(Fluids.WATER, 400))
+                        && tank.getFluidAmount() == 1000,
+                "A fluid amount that fits exactly is committed");
+        h.assertTrue(!MultiblockTransfers.canFillFluid(tank, new FluidStack(Fluids.WATER, 1))
+                        && !MultiblockTransfers.fillFluid(tank, new FluidStack(Fluids.WATER, 1)),
+                "A full tank rejects any additional fluid");
+        h.succeed();
+    }
+
+    @GameTest(template = "alchemy_test", timeoutTicks = 100)
+    public static void multiblockItemPortProxiesTheControllerInventory(GameTestHelper h) {
+        MultiblockTestContent.ensureDefinitionRegistered();
+        MultiblockDefinition definition = MultiblockRegistry.require(MultiblockTestContent.DEFINITION_ID);
+        placePattern(h, definition.pattern(), ANCHOR, Direction.NORTH);
+        BlockPos portPos = new BlockPos(2, 4, 2); // local (1,2,1) under the (2,2,2) anchor
+
+        h.runAfterDelay(2, () -> {
+            var withoutPort = controller(h);
+            h.assertTrue(withoutPort != null && withoutPort.isFormed(), "The cube forms without its optional item port");
+            h.setBlock(portPos, MultiblockTestContent.ITEM_PORT.get().defaultBlockState());
+            h.runAfterDelay(2, () -> {
+                var withPort = controller(h);
+                h.assertTrue(withPort != null && withPort.isFormed(), "Adding an item port keeps the structure formed");
+                h.assertTrue(withPort.lastMatch() != null && withPort.lastMatch().matchedModules().stream()
+                                .anyMatch(module -> module.id().equals("port")),
+                        "The optional item port is reported as a matched module");
+                var port = h.getBlockEntity(portPos) instanceof MultiblockPortBlockEntity entity ? entity : null;
+                h.assertTrue(port != null && h.absolutePos(ANCHOR).equals(port.controllerPos()),
+                        "The controller binds the port to its own position");
+                var controllerCap = withPort.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+                var portCap = port.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP);
+                h.assertTrue(controllerCap.isPresent() && portCap.isPresent(),
+                        "The port exposes the controller's gated item capability");
+                h.assertTrue(portCap.orElseThrow(IllegalStateException::new)
+                                == controllerCap.orElseThrow(IllegalStateException::new),
+                        "The port proxies the same handler instance and stores no inventory");
+                h.assertTrue(portCap.orElseThrow(IllegalStateException::new)
+                                .insertItem(0, new ItemStack(Items.IRON_INGOT, 3), false).isEmpty(),
+                        "Items can be inserted through the port");
+                h.assertTrue(controllerCap.orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 3,
+                        "The controller's authoritative inventory holds the items inserted through the port");
+
+                h.setBlock(portPos, Blocks.AIR.defaultBlockState());
+                h.assertTrue(!portCap.isPresent(),
+                        "Removing the port invalidates views previously returned by it");
+                h.assertTrue(withPort.isFormed(), "The cube still forms when the optional port is absent");
+                h.runAfterDelay(2, () -> {
+                    var afterRemoval = controller(h);
+                    h.assertTrue(afterRemoval == withPort && afterRemoval.isFormed(),
+                            "The controller stays the same after the port is removed");
+                    h.assertTrue(afterRemoval.lastMatch().matchedModules().stream()
+                                    .noneMatch(module -> module.id().equals("port")),
+                            "A removed port is no longer a matched module");
+                    h.assertTrue(afterRemoval.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                                    .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 3,
+                            "Removing a port does not drop or duplicate controller inventory");
+                    h.succeed();
+                });
+            });
+        });
+    }
+
+    @GameTest(template = "alchemy_test", timeoutTicks = 100)
+    public static void multiblockOwnershipRejectsOverlappingStructures(GameTestHelper h) {
+        MultiblockTestContent.ensureDefinitionRegistered();
+        BlockPos firstPos = new BlockPos(1, 2, 2);
+        BlockPos secondPos = new BlockPos(4, 2, 2);
+        BlockPos sharedLeft = new BlockPos(2, 2, 2);
+        BlockPos sharedRight = new BlockPos(3, 2, 2);
+        h.setBlock(sharedLeft, Blocks.IRON_BLOCK.defaultBlockState());
+        h.setBlock(sharedRight, Blocks.IRON_BLOCK.defaultBlockState());
+        h.setBlock(firstPos, MultiblockTestContent.LINE_CONTROLLER.get().defaultBlockState()
+                .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+        h.runAfterDelay(2, () -> {
+            var first = h.getBlockEntity(firstPos) instanceof MultiblockTestLineControllerEntity entity ? entity : null;
+            h.assertTrue(first != null && first.isFormed(), "The first line structure claims the shared frames and forms");
+            h.assertTrue(h.absolutePos(firstPos).equals(MultiblockClaims.ownerOf(h.getLevel(), h.absolutePos(sharedLeft)))
+                            && h.absolutePos(firstPos).equals(MultiblockClaims.ownerOf(h.getLevel(), h.absolutePos(sharedRight))),
+                    "Claim registry maps shared positions to the first controller");
+            h.setBlock(secondPos, MultiblockTestContent.LINE_CONTROLLER.get().defaultBlockState()
+                    .setValue(MultiblockControllerBlock.FACING, Direction.SOUTH));
+            h.runAfterDelay(2, () -> {
+                var second = h.getBlockEntity(secondPos) instanceof MultiblockTestLineControllerEntity entity ? entity : null;
+                h.assertTrue(second != null && second.structureState() == MultiblockControllerBlockEntity.StructureState.UNFORMED,
+                        "An overlapping second structure is rejected instead of forming");
+                var conflicts = second.lastMatch() == null ? List.<MultiblockMatch.ClaimConflict>of()
+                        : second.lastMatch().claimConflicts();
+                h.assertTrue(second.lastMatch() != null && second.lastMatch().isInvalid() && conflicts.size() == 2
+                                && conflicts.stream().allMatch(conflict -> conflict.owner().equals(h.absolutePos(firstPos)))
+                                && conflicts.stream().map(MultiblockMatch.ClaimConflict::position).collect(Collectors.toSet())
+                                        .equals(Set.of(h.absolutePos(sharedLeft), h.absolutePos(sharedRight))),
+                        "The rejected structure reports both shared positions and the owning controller");
+                h.setBlock(firstPos, Blocks.AIR.defaultBlockState());
+                second.markStructureDirty();
+                h.runAfterDelay(2, () -> {
+                    h.assertTrue(second.isFormed(), "Removing the owner releases its claims so the waiting structure forms");
+                    h.assertTrue(h.absolutePos(secondPos).equals(MultiblockClaims.ownerOf(h.getLevel(), h.absolutePos(sharedLeft))),
+                            "The newly formed controller owns the previously shared positions");
+                    h.succeed();
+                });
+            });
+        });
     }
 
     private static MultiblockTestControllerEntity controller(GameTestHelper h) {

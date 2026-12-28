@@ -1,12 +1,12 @@
 # 多方块 API 扩展清单
 
-> 日期：2026-12-28（P0 完成后更新）
-> 现状基线：[多方块框架](多方块框架.md)（PR #21 的固定图案层 + P0 扩展）。
+> 日期：2026-12-28（P0、P1 完成后更新）
+> 现状基线：[多方块框架](多方块框架.md)（固定图案层 + P0 匹配/tier/模块 + P1 门禁/I/O/端口/所有权）。
 > 设计依据：[多方块结构实现研究](多方块结构实现研究.md)。
 
 ## 一句话结论
 
-`multiblock` 包现在不止是最小固定模板层：P0 已完成富匹配结果、可插拔 matcher、tier 家族升级和固定位置可选模块基础。端口代理、通用 I/O 封装、分层约束更复杂的模块和客户端同步还没有做，下面按“先改匹配模型，再扩玩法，最后做端口和工具”的顺序保留清单。
+`multiblock` 包现在有 P0 的富匹配结果、可插拔 matcher、tier 家族升级、固定位置可选模块基础，以及 P1 的能力门禁、物品 I/O 视图、原子输出事务、端口代理和结构所有权。还没做的是模块数量/互斥/重复阵列、每 tier 朝向白名单、更专用端口变体和 P2 的性能/同步/可观测性；下面保留完整清单。
 
 ## P0：先升级结构定义与匹配结果
 
@@ -25,12 +25,14 @@
 
 ## P1：控制器的运行与 I/O
 
-- [ ] **通用能力路由/门禁 helper**：减少每个机器手写 `LazyOptional` invalidate/rebuild；只在可用状态暴露。
-- [ ] **tier/模块进入能力计算**：容量、槽数、可用配方、每 tick 处理量由 `tier` 和 `matchedModules` 决定，而不是具体机器里散落的 if。
-- [ ] **端口/仓室代理**：`MultiblockPortBlockEntity` 只存相对位置和控制器引用；输入/输出总线、流体口、能量/魔力口；同一控制器唯一库存。
-- [ ] **外部 I/O 包装器**：输入槽不可抽、输出槽不可灌、容器槽单独处理、job 预留期间锁输入、`side == null` 语义明确。
-- [ ] **事务与溢出策略**：先模拟再提交；输出满暂停；流体满保留；拆除结构时只掉一次；升级不复制库存。
-- [ ] **重叠/多控制器所有权**：两个结构共享方块、两座机器争夺同一方块时的拒绝/归属规则；升级期间保留同一份所有权。
+- [x] **通用能力路由/门禁 helper**：`MultiblockCapabilityGate` 随控制器内置；provider 可注册为任意面通配或精确某面，只在 `FORMED` 解析；状态变化、`invalidateCaps/reviveCaps` 时统一失效，`invalidateCapabilities()` 可在 tier/模块回调里按需失效。GameTest 覆盖通配/按面、失效与重建。
+- [x] **tier/模块进入能力计算（数据与生命周期部分）**：框架把 `currentTier()`、`lastMatch().matchedModules()` 作为一等数据交给控制器，机器据此计算容量/槽数/可用配方；不提供跨机器的通用公式。测试验证 tier 升级、降级、失效再成形时同一个控制器/能力视图/库存保持不变。真实多方块机器接入时再写各自的容量和配方规则。
+- [x] **端口/仓室代理（基础版）**：`MultiblockPortBlock` / `MultiblockPortBlockEntity` 只保存 `ControllerPos`，按 `MultiblockPortKind`（`ITEM`/`FLUID`/`ENERGY`/`MANA`）代理控制器能力；控制器自动绑定匹配 `parts` 中的端口，移除/解绑/失效/失能时让端口已发出的 `LazyOptional` 失效。输入/输出不同视图由控制器 `providePortCapability` 配合 `MultiblockItemIo` 决定。`ITEM` 端口有端到端 GameTest；其余类型和专用总线方块见下方未勾项。
+- [ ] **更多端口变体与验证**：`FLUID`/`ENERGY`/`MANA` 端口的端到端测试；内置的“物品输入总线/输出总线”专用方块类型（当前由机器在 `providePortCapability` 中选视图）。
+- [x] **外部 I/O 包装器**：`MultiblockItemIo` 用 `INPUT`/`OUTPUT`/`BOTH` 角色限制插入/抽取，`BOTH` 用于容器交换槽（物品合法性仍由内部 handler 决定）；`locked` 谓词在 job 预留期间同时锁住插入、抽取与 `isItemValid`；角色数必须等于内部槽数。能力门禁明确 `side == null` 走通配注册，按面注册不会泄漏。GameTest 覆盖所有角色和预留锁。
+- [x] **事务与溢出策略**：`MultiblockTransfers` 提供整批物品规划/提交（按槽位上限与 `isItemValid` 累计，放不下不写）和整份流体模拟/填充（容量不足不提交），可先 `can...` 再提交；测试覆盖输出满不写入、刚好放得下才提交、跨槽累计；tier 升降与失效重成形不复制库存。框架不自动掉落：机器应在控制器方块真正被移除时掉一次自己的库存，不要在 UNFORMED/PENDING 掉落。
+- [ ] **机器拆解掉落实测**：真实多方块机器接入后，验证破坏控制器只掉落一次、升级与拆解都不复制/丢失库存（测试夹具只验证了升级/失效重成形保持库存）。
+- [x] **重叠/多控制器所有权**：`MultiblockClaims` 运行时按 `ServerLevel` 认领控制器的锚点 + 匹配 parts；先成形者拥有，后来者匹配结果转为 `INVALID` 并在 `claimConflicts()` 中报告坐标/拥有者，进入 UNFORMED 后按常规重试；拥有者失效/卸载/移除时释放。升级/降级由同一控制器原子替换认领，不换拥有者。已加 1×3 重叠结构 GameTest 覆盖拒绝、冲突坐标和释放后重新成形；认领表不持久化，重载后重新认领。
 
 ## P2：生命周期性能、同步与可观测性
 
@@ -48,14 +50,17 @@
 - 固定 ASCII 图案 `MultiblockPattern`，最大 125 格，四向水平旋转，默认锚点 `C`。
 - `BlockPredicate`：`block`、`tag`、`anyOf`、`air`、`any` 和自定义谓词。
 - 代码注册：`MultiblockRegistry.register(new MultiblockDefinition(id, pattern))`，以及 `register(MultiblockFamily)`。
-- 富匹配结果 `MultiblockMatch`：`FORMED / INVALID / NOT_LOADED`、tier、全部 parts、mismatch 坐标/期望/实际、`matchedModules`；`MultiblockValidator` / `MultiblockValidation` 保留为兼容入口和视图。
+- 富匹配结果 `MultiblockMatch`：`FORMED / INVALID / NOT_LOADED`、tier、全部 parts、mismatch 坐标/期望/实际、`matchedModules`、`claimConflicts`；`MultiblockValidator` / `MultiblockValidation` 保留为兼容入口和视图。
 - 可插拔 `MultiblockMatcher`，固定图案实现为 `FixedPatternMatcher`。
 - tier 家族：`MultiblockFamily` / `TierDefinition` 从高到低解析、`currentTier()`、`onTierChanged`；升级只换结构件并保持控制器实例。
 - 固定位置可选模块：`pattern.optional(...)` 整组存在或整组缺席，带 `matchedModules` 与 `onMatchedModulesChanged`。
 - `MultiblockControllerBlockEntity`：事件驱动 dirty、下一 tick 合并校验、未成形每 20 tick 重试、区块 `PENDING`、读档重验、状态/tier/模块回调。
 - `MultiblockControllerTracker` + `MultiblockEvents`：放置/破坏/邻居通知/爆炸只标记包围盒覆盖到的控制器。
-- 测试夹具演示能力门禁：只有 `FORMED` 暴露能力，失效时旧 `LazyOptional` 失效。
-- 6 项 `MultiblockGameTests`（项目共 31 项）：四向坐标、自定义 matcher、成形/失效/能力门禁/合批校验、朝向重验、tier 升级与降级、可选模块出现/消失回调、可选模块整组语义。
+- 能力门禁 `MultiblockCapabilityGate`、物品视图 `MultiblockItemIo`、原子输出事务 `MultiblockTransfers`。
+- 端口代理：`MultiblockPortKind`、`MultiblockPortBlock`、`MultiblockPortBlockEntity`，控制器自动绑定/解绑端口。
+- 结构所有权：`MultiblockClaims`（运行时）与 `MultiblockMatch.ClaimConflict`；控制器成形时认领、失效/移除时释放。
+- 测试夹具演示能力门禁、tier 库存保持、物品端口代理和重叠结构所有权。
+- 11 项 `MultiblockGameTests`（项目共 36 项）：四向坐标、自定义 matcher、成形/失效/能力门禁/合批校验、朝向重验、tier 升降与失效恢复库存保持、可选模块语义与回调、能力门禁通配/按面/失效、物品 I/O 角色与预留、原子传输、ITEM 端口代理、重叠所有权。
 
 ## 范围限制（当前明确没有）
 
@@ -63,15 +68,17 @@
 - 没有换控制器方块时的状态迁移/掉落事务；升级只换结构件。
 - 可选模块只支持固定位置整组全有或全无；没有 min/max 数量、互斥、重复模块阵列、子图案或偏移拼接。
 - 没有每 tier 的旋转/镜像白名单；也没有脱离 tier 家族的通用多候选优先级。
-- 没有通用端口/仓室代理、自动推拉、容器返还、溢出事务。
+- 没有内置的输入/输出端口方块变体、自动推拉定时器或容器内容物返还策略；端口只按 `providePortCapability` 代理控制器视图，`FLUID`/`ENERGY`/`MANA` 端口只有类型常量，未做端到端测试。
+- 结构认领只在运行时存在，不持久化，也没有调试命令查看；冲突时不会回退尝试更低 tier，且暂不处理认领 owner 在区块卸载/重载边界上的竞争（由重新校验接管）。
+- 没有真实多方块机器的容量/配方公式 helper；`currentTier()`/`matchedModules` 已可供机器使用。
 - 没有自动加载区块、客户端预览/同步。
 
 ## 建议的下一步
 
-P0 已完成（见上）。接下来按 P1 顺序推进，仍然一次只落一条主线：
+P0、P1 主体已完成（见上）；接下来按 P2 推进：
 
-1. **能力路由/门禁 helper 与 tier/模块参数**：先做让具体机器少写样板、并能用 `currentTier()` / `matchedModules` 计算容量和槽数的通用辅助。
-2. **端口/仓室代理与外部 I/O 包装**：只代理、不存库存；输入/输出权限、容器槽、job 预留、溢出事务和重叠所有权一起定义。
-3. **P2 稳定性与可观测性**：结构化错误、批量预算、状态型过滤、完整区块/存档测试、客户端同步、调试/预览和 API 整理。
+1. **结构化错误**：把 `claimConflicts`、模块缺失/部分存在、tier 不足、缺失格统一成分类错误。
+2. **批量预算与状态型过滤**：限制每 tick 校验数量，比较该位置匹配结果而不是任何 blockstate 变化都标 dirty。
+3. **区块/存档测试、客户端同步、调试/预览与 API 整理**。
 
-模块数量上下限、互斥、重复阵列和每 tier 的朝向白名单等 P0 余项，等实际机器提出需求时再加，不先堆进固定图案层。
+P1 留下的未勾项（更多端口类型实测、机器拆解掉落实测、内置总线变体）和 P0 余项（模块数量/互斥/重复阵列、每 tier 朝向白名单）等实际机器需要时再做；模块数量上下限不进入当前固定图案层，避免在没机器需求前堆伪通用规则。

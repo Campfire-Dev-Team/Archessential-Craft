@@ -9,9 +9,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.util.LazyOptional;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reusable controller lifecycle:
@@ -29,6 +33,8 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
     private long validationCount;
     @Nullable private Direction lastFacing;
     @Nullable private MultiblockMatch lastMatch;
+    private final MultiblockCapabilityGate capabilities = new MultiblockCapabilityGate(this::isFormed);
+    private final Set<BlockPos> boundPorts = new LinkedHashSet<>();
 
     protected MultiblockControllerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -55,6 +61,36 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
 
     public final boolean isFormed() {
         return structureState == StructureState.FORMED;
+    }
+
+    /** Register gated providers here; the base class invalidates them whenever the structure state changes. */
+    protected final MultiblockCapabilityGate capabilities() {
+        return capabilities;
+    }
+
+    /** Use from tier/module callbacks when the exposed capability view itself changes. */
+    protected final void invalidateCapabilities() {
+        capabilities.invalidate();
+        invalidatePortCapabilities();
+    }
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        return capabilities.get(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        capabilities.invalidate();
+        invalidatePortCapabilities();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        capabilities.invalidate();
+        invalidatePortCapabilities();
     }
 
     @Nullable
@@ -105,6 +141,8 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
             lastMatch = null;
             nextRetryGameTime = now + RETRY_INTERVAL_TICKS;
             changeState(StructureState.UNFORMED, null);
+            releaseClaims();
+            refreshPorts(null);
             return;
         }
 
@@ -116,6 +154,8 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
             lastMatch = null;
             nextRetryGameTime = now + RETRY_INTERVAL_TICKS;
             changeState(StructureState.PENDING, null);
+            releaseClaims();
+            refreshPorts(null);
             return;
         }
 
@@ -126,6 +166,11 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
             match = family.resolve(level, worldPosition, facing);
         } else {
             match = definition.matcher().match(level, worldPosition, facing, definition);
+        }
+        if (match.isFormed() && level instanceof ServerLevel server) {
+            List<MultiblockMatch.ClaimConflict> conflicts =
+                    MultiblockClaims.conflicts(server, this, claimPositions(match));
+            if (!conflicts.isEmpty()) match = match.withClaimConflicts(conflicts);
         }
         validationCount++;
         MultiblockMatch previousMatch = lastMatch;
@@ -142,6 +187,14 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
                 changeState(StructureState.PENDING, match);
             }
         }
+        if (level instanceof ServerLevel server) {
+            if (structureState == StructureState.FORMED) {
+                MultiblockClaims.replace(server, this, claimPositions(match));
+            } else {
+                MultiblockClaims.release(server, this);
+            }
+        }
+        refreshPorts(match);
         if (previousState == StructureState.FORMED && structureState == StructureState.FORMED
                 && previousMatch != null && previousMatch.isFormed() && previousMatch.tier() != match.tier()) {
             onTierChanged(previousMatch.tier(), match.tier(), match);
@@ -170,6 +223,78 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
                                            List<MultiblockMatch.MatchedModule> currentModules,
                                            MultiblockMatch match) {}
 
+    /**
+     * Override when the view exposed through ports depends on the port or its side. Returning a
+     * LazyOptional backed by the controller's authoritative storage keeps ports as pure proxies.
+     */
+    protected <T> LazyOptional<T> providePortCapability(Capability<T> capability, @Nullable Direction side,
+                                                        MultiblockPortBlockEntity port) {
+        return getCapability(capability, side);
+    }
+
+    @Nullable
+    <T> T resolvePortCapability(Capability<T> capability, @Nullable Direction side, MultiblockPortBlockEntity port) {
+        if (!isFormed() || level == null || level.isClientSide) return null;
+        MultiblockPortKind<?> kind = port.kind();
+        if (kind == null || !kind.matches(capability)) return null;
+        return providePortCapability(capability, side, port).resolve().orElse(null);
+    }
+
+    private void refreshPorts(@Nullable MultiblockMatch match) {
+        if (level == null || level.isClientSide) {
+            boundPorts.clear();
+            return;
+        }
+        Set<BlockPos> next = new LinkedHashSet<>();
+        if (match != null && match.isFormed()) {
+            for (BlockPos pos : match.parts()) {
+                if (pos.equals(worldPosition) || !level.hasChunkAt(pos)) continue;
+                if (level.getBlockState(pos).getBlock() instanceof MultiblockPortBlock
+                        && level.getBlockEntity(pos) instanceof MultiblockPortBlockEntity port) {
+                    port.bind(worldPosition);
+                    next.add(pos);
+                }
+            }
+        }
+        for (BlockPos pos : boundPorts) {
+            if (next.contains(pos) || !level.hasChunkAt(pos)) continue;
+            if (level.getBlockEntity(pos) instanceof MultiblockPortBlockEntity port) port.unbind(worldPosition);
+        }
+        boundPorts.clear();
+        boundPorts.addAll(next);
+    }
+
+    private void invalidatePortCapabilities() {
+        if (level == null) return;
+        for (BlockPos pos : boundPorts) {
+            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof MultiblockPortBlockEntity port) {
+                port.invalidateCapabilities();
+            }
+        }
+    }
+
+    private void releasePorts() {
+        if (level != null) {
+            for (BlockPos pos : boundPorts) {
+                if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof MultiblockPortBlockEntity port) {
+                    port.unbind(worldPosition);
+                }
+            }
+        }
+        boundPorts.clear();
+    }
+
+    private Set<BlockPos> claimPositions(MultiblockMatch match) {
+        Set<BlockPos> positions = new LinkedHashSet<>();
+        positions.add(worldPosition);
+        positions.addAll(match.parts());
+        return positions;
+    }
+
+    private void releaseClaims() {
+        if (level instanceof ServerLevel server) MultiblockClaims.release(server, this);
+    }
+
     final boolean isBlockPotentiallyRelevant(BlockPos pos) {
         if (level == null || pos.equals(worldPosition)) return false;
         Direction facing = facingOrDefault();
@@ -193,6 +318,8 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
         StructureState previous = structureState;
         if (previous == next) return;
         structureState = next;
+        capabilities.invalidate();
+        invalidatePortCapabilities();
         onStructureStateChanged(previous, next, match == null ? null : MultiblockValidation.fromMatch(match));
     }
 
@@ -201,7 +328,9 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
         nextRetryGameTime = 0L;
         lastFacing = null;
         lastMatch = null;
+        releaseClaims();
         changeState(StructureState.PENDING, null);
+        boundPorts.clear();
     }
 
     @Override
@@ -235,6 +364,9 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         if (level instanceof ServerLevel server) MultiblockControllerTracker.remove(server, this);
+        capabilities.invalidate();
+        releasePorts();
+        releaseClaims();
         super.setRemoved();
     }
 

@@ -39,6 +39,9 @@ public final class MultiblockEvents {
 
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel server) MultiblockControllerTracker.clear(server);
+        if (event.getLevel() instanceof ServerLevel server) {
+            MultiblockControllerTracker.clear(server);
+            MultiblockClaims.clear(server);
+        }
     }
 }
