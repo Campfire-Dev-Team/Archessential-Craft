@@ -18,6 +18,7 @@ import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
@@ -60,8 +61,11 @@ public final class ArchessentialCraft {
     public ArchessentialCraft(FMLJavaModLoadingContext context) {
         IEventBus bus = context.getModEventBus();
         io.github.SanWhite0.archessential.alchemy.AlchemyContent.register(context);
-        io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent.register();
-        bus.addListener(io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent::commonSetup);
+        if (!FMLEnvironment.production) {
+            // GameTest fixtures live in the main source set for Forge discovery; keep them out of production registries.
+            io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent.register();
+            bus.addListener(io.github.SanWhite0.archessential.multiblock.test.MultiblockTestContent::commonSetup);
+        }
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
