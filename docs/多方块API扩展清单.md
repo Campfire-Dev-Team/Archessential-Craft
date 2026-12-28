@@ -39,12 +39,12 @@
 - [x] **结构化错误**：`MultiblockValidation.Mismatch` 增加 `Kind`（`MISSING_BLOCK` / `EXTRA_BLOCK` / `WRONG_BLOCK` / `MODULE_INCOMPLETE`），保留坐标/token/期望/实际；`describeMismatch` 带类型前缀；旧四参数构造兼容。所有权冲突在 `claimConflicts()`；tier 家族全失败用 `allTiersFailed()` + 最近候选 tier/mismatches 表达。未实现的模块互斥暂无独立错误类型，也没有单独的 `TIER_UNMET` 类型。
 - [x] **批量变更预算**：每 `ServerLevel` 每 tick 最多启动 `MAX_VALIDATIONS_PER_TICK = 64` 次完整校验；超出的控制器保留脏状态（`structureDirty`/`changedPositions`）下一 tick 再试。测试覆盖额度本身的 64→拒绝→下一 tick 恢复；上限是常量，没有用 65 台真实控制器做 GameTest。
 - [x] **状态型部件变化过滤**：tracker 把包围盒内的变化坐标记入 `changedPositions`；已成形的固定图案控制器在 tick 时检查这些坐标是否仍满足当前匹配的期望（必需格谓词、已装模块 present、未装模块 absent），仍满足就丢弃而不再校验、不消耗预算；位置不在当前 pattern 或自定义 matcher 时保守重验。机器依赖谓词之外的 blockstate 时需自行 `markStructureDirty()`。
-- [ ] **完整区块/存档与真实客户端验证**：跨区块卸载→PENDING→加载重验、服务器重启、升级期间区块卸载、维度卸载、真实客户端渲染/网络收包仍未补自动化测试。
+- [ ] **完整区块/存档与真实客户端验证**：已补“服务端 `load()` 重置为 PENDING、下 tick 重验并保留库存”的模拟测试；跨区块卸载→PENDING→加载重验、服务器重启、升级期间区块卸载、维度卸载、真实客户端渲染/网络收包仍未补自动化测试。
 - [x] **客户端摘要同步**：控制器实现 `getUpdateTag`/`getUpdatePacket`，客户端 `load` 只读 `SyncState/SyncTier/SyncModules`（不跑 validator、不含库存/坐标/错误详情）；仅在状态/tier/模块集合变化时发送，值不变不重复发包。客户端用 `syncedStructureState()/syncedTier()/syncedModules()`。GameTest 覆盖 tag 内容、客户端读取函数和摘要变化；真实客户端渲染与专用网络包未测。
 - [x] **调试命令**：`/multiblock status [radius]`（权限等级 2，默认 16 格、最多列 16 个）按距离列出已加载控制器的状态/tier/来源/模块/所有权冲突数/最近候选标记及前 3 条错误；`MultiblockCommands.describe` 有测试。
 - [ ] **预览/自动建造/可视化**：ghost 预览、错误高亮、自动建造、Jade 显示缺失模块、`/multiblock validate <pos>` 仍未做。
 - [ ] **数据驱动注册**：代码注册仍是主路径；以后可加 datapack JSON、热重载、重复/遗漏 key 校验。现在明确不做。
-- [ ] **API 整理和去测试污染**：测试夹具仍通过主源码注册路径进入生产 JAR（Forge GameTest 发现需要）；还没有把它们隔离/移出。Javadoc 与兼容说明只覆盖了新增公开 API。
+- [x] **API 整理和去测试污染（生产注册隔离）**：测试夹具在 `ArchessentialCraft` 里改为只在 `!FMLEnvironment.production` 时注册，生产环境不会把测试方块/实体加入注册表；测试类仍在主源码 JAR（Forge GameTest 发现需要），尚未移到独立源集。新增公开 API 有 Javadoc/兼容说明，未做更广的旧 API 整理。
 
 ## 现在已有什么（不需要重做）
 
@@ -61,8 +61,8 @@
 - 端口代理：`MultiblockPortKind`、`MultiblockPortBlock`、`MultiblockPortBlockEntity`，控制器自动绑定/解绑端口。
 - 结构所有权：`MultiblockClaims`（运行时）与 `MultiblockMatch.ClaimConflict`；控制器成形时认领、失效/移除时释放。
 - 客户端摘要同步（`getUpdateTag`/`getUpdatePacket` + 客户端 `load` 读取 `SyncState/SyncTier/SyncModules`，`synced...` getters）与 `/multiblock status [radius]` 调试命令。
-- 测试夹具演示能力门禁、tier 库存保持、物品端口代理、重叠结构所有权、分类错误、过滤与预算。
-- 13 项 `MultiblockGameTests`（项目共 38 项）：四向坐标、自定义 matcher、成形/失效/能力门禁/合批校验、朝向重验、tier 升降与失效恢复库存保持、可选模块语义与回调、能力门禁通配/按面/失效、物品 I/O 角色与预留、原子传输、ITEM 端口代理、重叠所有权、错误分类与家族全失败、邻居通知过滤与校验预算、客户端摘要读取与同步内容。
+- 测试夹具演示能力门禁、tier 库存保持、物品端口代理、重叠结构所有权、分类错误、过滤与预算；夹具注册仅在非生产环境进行。
+- 14 项 `MultiblockGameTests`（项目共 39 项）：四向坐标、自定义 matcher、成形/失效/能力门禁/合批校验、朝向重验、tier 升降与失效恢复库存保持、可选模块语义与回调、能力门禁通配/按面/失效、物品 I/O 角色与预留、原子传输、ITEM 端口代理、重叠所有权、错误分类与家族全失败、邻居通知过滤与校验预算、客户端摘要读取与同步内容、服务端读档重置与重验。
 
 ## 范围限制（当前明确没有）
 
@@ -74,7 +74,7 @@
 - 结构认领只在运行时存在，不持久化；`/multiblock status` 只能查看附近已加载控制器的冲突数量，不能列出冲突坐标明细。冲突时不会回退尝试更低 tier；区块卸载/重载边界上的竞争由重新校验接管，没有专门的协调。
 - 没有真实多方块机器的容量/配方公式 helper；`currentTier()`/`matchedModules` 已可供机器使用。
 - 没有自动加载区块；客户端只有摘要同步，没有 ghost 预览/渲染器或 Jade 集成；没有真实客户端渲染/网络包自动化测试。
-- 没有跨区块卸载/重启/升级期间区块卸载的自动化测试；没有把测试夹具从主源码注册路径隔离；没有数据驱动注册。
+- 没有跨区块卸载/重启/升级期间区块卸载的自动化测试；测试夹具已从生产注册路径隔离但测试类仍在主源码 JAR；没有数据驱动注册。
 - 校验预算上限固定 64，不可配置；没有大爆炸/65+ 控制器压力测试。
 
 ## 建议的下一步
@@ -83,6 +83,6 @@ P0、P1、P2 主体已完成（见上）。接下来如果继续，按剩余未�
 
 1. **验证补齐**：跨区块/重启/升级卸载的结构生命周期测试，真实客户端的摘要同步与渲染测试。
 2. **可视化与工具**：ghost 预览、错误高亮、Jade 缺失模块显示、自动建造；复用同一 Pattern/Definition。
-3. **工程整理**：把测试夹具从生产注册路径隔离；按需补 P1 的更多端口类型实测/总线变体/机器拆解掉落实测，以及 P0 的模块数量/互斥/重复阵列/每 tier 朝向白名单。
+3. **工程整理**：把测试类移到独立源集（目前只做了生产注册隔离）；按需补 P1 的更多端口类型实测/总线变体/机器拆解掉落实测，以及 P0 的模块数量/互斥/重复阵列/每 tier 朝向白名单。
 
 数据驱动 JSON/数据包注册仍明确不做；模块数量上下限不进入当前固定图案层，等真实机器提出需求再建模，避免堆伪通用规则。

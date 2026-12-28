@@ -668,6 +668,37 @@ public final class MultiblockGameTests {
         h.succeed();
     }
 
+    @GameTest(template = "alchemy_test", timeoutTicks = 80)
+    public static void multiblockServerLoadResetsStateAndRevalidates(GameTestHelper h) {
+        MultiblockTestContent.ensureDefinitionRegistered();
+        MultiblockDefinition definition = MultiblockRegistry.require(MultiblockTestContent.DEFINITION_ID);
+        placePattern(h, definition.pattern(), ANCHOR, Direction.NORTH);
+
+        h.runAfterDelay(2, () -> {
+            var formed = controller(h);
+            h.assertTrue(formed != null && formed.isFormed(), "Structure forms before the reload simulation");
+            h.assertTrue(formed.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                            .orElseThrow(IllegalStateException::new)
+                            .insertItem(0, new ItemStack(Items.IRON_INGOT, 2), false).isEmpty(),
+                    "The formed controller accepts an item before reload");
+            var saved = formed.saveWithoutMetadata();
+            formed.load(saved);
+            h.assertTrue(formed.structureState() == MultiblockControllerBlockEntity.StructureState.PENDING,
+                    "Server load resets the authoritative state to PENDING instead of trusting saved FORMED");
+            h.assertTrue(!formed.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent(),
+                    "Capabilities are hidden while the reloaded controller waits for validation");
+            h.runAfterDelay(2, () -> {
+                var revalidated = controller(h);
+                h.assertTrue(revalidated == formed && revalidated.isFormed(),
+                        "The reloaded controller revalidates on a later tick and forms again");
+                h.assertTrue(revalidated.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                                .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 2,
+                        "Reloading preserves the controller inventory");
+                h.succeed();
+            });
+        });
+    }
+
     private static MultiblockTestControllerEntity controller(GameTestHelper h) {
         return h.getBlockEntity(ANCHOR) instanceof MultiblockTestControllerEntity entity ? entity : null;
     }
