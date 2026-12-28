@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -146,6 +147,12 @@ public final class MultiblockGameTests {
                 h.assertTrue(broken.structureMismatches().stream()
                                 .anyMatch(mismatch -> mismatch.worldPos().equals(h.absolutePos(EAST_MARKER))),
                         "All broken positions are reported in the same validation");
+                h.assertTrue(broken.structureMismatches().stream()
+                                .allMatch(mismatch -> mismatch.kind() == MultiblockValidation.Mismatch.Kind.MISSING_BLOCK),
+                        "Blocks replaced by air are classified as MISSING_BLOCK");
+                h.assertTrue(MultiblockCommands.describe(broken).contains("state=UNFORMED")
+                                && MultiblockCommands.describe(broken).contains("MISSING_BLOCK"),
+                        "The diagnostic summary reports state and classified mismatches");
                 h.assertTrue(broken.structureValidationCount() == validationsBeforeBreak + 1,
                         "Two block mutations in one tick coalesce into one full validation");
 
@@ -156,7 +163,15 @@ public final class MultiblockGameTests {
                     h.assertTrue(restored != null && restored.isFormed(), "Restoring the block re-forms the structure");
                     h.assertTrue(restored.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent(),
                             "A fresh capability is exposed after re-forming");
-                    h.succeed();
+                    long validationsBeforeNotify = restored.structureValidationCount();
+                    h.getLevel().updateNeighborsAt(h.absolutePos(NORTH_MARKER), Blocks.GOLD_BLOCK);
+                    h.runAfterDelay(2, () -> {
+                        MultiblockTestControllerEntity unchanged = controller(h);
+                        h.assertTrue(unchanged == restored && unchanged.isFormed()
+                                        && unchanged.structureValidationCount() == validationsBeforeNotify,
+                                "A neighbor notification at a position that still matches does not trigger a full validation");
+                        h.succeed();
+                    });
                 });
             });
         });
@@ -186,6 +201,10 @@ public final class MultiblockGameTests {
                 h.assertTrue(turned.structureMismatches().stream()
                                 .anyMatch(mismatch -> mismatch.worldPos().equals(h.absolutePos(EAST_MARKER))),
                         "Rotated validation expects the gold marker on the east face");
+                h.assertTrue(turned.structureMismatches().stream()
+                                .filter(mismatch -> mismatch.worldPos().equals(h.absolutePos(EAST_MARKER)))
+                                .allMatch(mismatch -> mismatch.kind() == MultiblockValidation.Mismatch.Kind.WRONG_BLOCK),
+                        "A present but wrong block is classified as WRONG_BLOCK");
 
                 h.setBlock(NORTH_MARKER, Blocks.IRON_BLOCK.defaultBlockState());
                 h.setBlock(EAST_MARKER, Blocks.GOLD_BLOCK.defaultBlockState());
@@ -230,6 +249,9 @@ public final class MultiblockGameTests {
                                 && upgraded.lastMatch() != null && upgraded.lastMatch().tier() == 2,
                         "Replacing the structure blocks selects the higher tier while staying FORMED");
                 h.assertTrue(upgraded.tierChanges() == 1, "Tier upgrade fires onTierChanged exactly once");
+                h.assertTrue(upgraded.getUpdateTag().getInt("SyncTier") == 2
+                                && upgraded.getUpdateTag().getString("SyncState").equals("FORMED"),
+                        "The update tag carries the upgraded formed tier");
                 h.assertTrue(tierCapability.isPresent() && upgraded.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP)
                                 .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 2,
                         "Tier upgrade keeps the capability reference and inventory contents without duplication");
@@ -242,6 +264,8 @@ public final class MultiblockGameTests {
                     h.assertTrue(downgraded != null && downgraded.isFormed() && downgraded.currentTier() == 1,
                             "Removing the higher tier falls back to the matching lower tier");
                     h.assertTrue(downgraded.tierChanges() == 2, "Tier downgrade fires onTierChanged once more");
+                    h.assertTrue(downgraded.getUpdateTag().getInt("SyncTier") == 1,
+                            "The update tag follows the downgraded tier");
                     h.assertTrue(tierCapability.isPresent() && downgraded.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
                                     .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 2,
                             "Tier downgrade keeps the inventory and capability alive");
@@ -253,6 +277,8 @@ public final class MultiblockGameTests {
                         h.assertTrue(!broken.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent()
                                         && !tierCapability.isPresent(),
                                 "An unformed transition hides and invalidates the gated capability");
+                        h.assertTrue(broken.getUpdateTag().getString("SyncState").equals("UNFORMED"),
+                                "Breaking the structure clears the synced formed state");
                         h.setBlock(NORTH_MARKER, Blocks.GOLD_BLOCK.defaultBlockState());
                         h.runAfterDelay(2, () -> {
                             var restored = tierController(h);
@@ -348,6 +374,8 @@ public final class MultiblockGameTests {
         h.assertTrue(partial.isInvalid(), "A partially built optional module invalidates the structure");
         h.assertTrue(partial.mismatches().size() == 1 && partial.mismatches().get(0).worldPos().equals(capB),
                 "The missing optional cell is reported at its world position");
+        h.assertTrue(partial.mismatches().get(0).kind() == MultiblockValidation.Mismatch.Kind.MODULE_INCOMPLETE,
+                "A partially built optional module is classified as MODULE_INCOMPLETE");
         h.assertTrue(partial.matchedModules().isEmpty(),
                 "A partial optional module is not reported as matched");
 
@@ -366,6 +394,9 @@ public final class MultiblockGameTests {
         h.assertTrue(wrong.isInvalid() && wrong.mismatches().stream()
                         .anyMatch(mismatch -> mismatch.worldPos().equals(capA)),
                 "A wrong block in an optional cell is a mismatch at that position");
+        h.assertTrue(wrong.mismatches().stream()
+                        .allMatch(mismatch -> mismatch.kind() == MultiblockValidation.Mismatch.Kind.MODULE_INCOMPLETE),
+                "Every mismatch inside an incomplete optional module carries the module error kind");
         h.succeed();
     }
 
@@ -508,6 +539,17 @@ public final class MultiblockGameTests {
                         "Items can be inserted through the port");
                 h.assertTrue(controllerCap.orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 3,
                         "The controller's authoritative inventory holds the items inserted through the port");
+                var syncTag = withPort.getUpdateTag();
+                h.assertTrue(syncTag.getString("SyncState").equals("FORMED")
+                                && syncTag.getList("SyncModules", Tag.TAG_STRING).size() == 1
+                                && syncTag.getList("SyncModules", Tag.TAG_STRING).getString(0).equals("port"),
+                        "The update tag carries only the formed state/tier/module summary");
+                var clientCopy = new MultiblockTestControllerEntity(h.absolutePos(ANCHOR), withPort.getBlockState());
+                ((MultiblockControllerBlockEntity) clientCopy).readSyncedTag(syncTag);
+                h.assertTrue(clientCopy.syncedStructureState() == MultiblockControllerBlockEntity.StructureState.FORMED
+                                && clientCopy.syncedModules().equals(List.of("port")) && clientCopy.syncedTier() == 0,
+                        "A peer can read the client summary without running a validator");
+                h.assertTrue(withPort.getUpdatePacket() != null, "The controller provides a block-entity update packet");
 
                 h.setBlock(portPos, Blocks.AIR.defaultBlockState());
                 h.assertTrue(!portCap.isPresent(),
@@ -523,6 +565,8 @@ public final class MultiblockGameTests {
                     h.assertTrue(afterRemoval.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
                                     .orElseThrow(IllegalStateException::new).getStackInSlot(0).getCount() == 3,
                             "Removing a port does not drop or duplicate controller inventory");
+                    h.assertTrue(afterRemoval.getUpdateTag().getList("SyncModules", Tag.TAG_STRING).isEmpty(),
+                            "Removing the module removes it from the synced summary");
                     h.succeed();
                 });
             });
@@ -569,6 +613,59 @@ public final class MultiblockGameTests {
                 });
             });
         });
+    }
+
+    @GameTest(template = "alchemy_test", timeoutTicks = 80)
+    public static void multiblockMismatchKindsAndTierFailure(GameTestHelper h) {
+        var pattern = MultiblockPattern.builder()
+                .where('C', Blocks.GOLD_BLOCK)
+                .where('F', Blocks.IRON_BLOCK)
+                .where('A', Blocks.AIR)
+                .layer("CFA")
+                .build();
+        var definition = new MultiblockDefinition(
+                ResourceLocation.fromNamespaceAndPath(ArchessentialCraft.MOD_ID, "test_issue_kinds"), pattern);
+        BlockPos anchor = h.absolutePos(ANCHOR);
+        h.setBlock(new BlockPos(2, 2, 2), Blocks.GOLD_BLOCK.defaultBlockState());
+        h.setBlock(new BlockPos(4, 2, 2), Blocks.STONE.defaultBlockState());
+        var missingAndExtra = definition.match(h.getLevel(), anchor, Direction.NORTH);
+        h.assertTrue(missingAndExtra.isInvalid() && missingAndExtra.mismatches().size() == 2,
+                "Missing and extra blocks are both reported in one pass");
+        h.assertTrue(missingAndExtra.mismatches().stream().anyMatch(mismatch ->
+                        mismatch.worldPos().equals(h.absolutePos(new BlockPos(3, 2, 2)))
+                                && mismatch.kind() == MultiblockValidation.Mismatch.Kind.MISSING_BLOCK),
+                "An air block where a required frame belongs is MISSING_BLOCK");
+        h.assertTrue(missingAndExtra.mismatches().stream().anyMatch(mismatch ->
+                        mismatch.worldPos().equals(h.absolutePos(new BlockPos(4, 2, 2)))
+                                && mismatch.kind() == MultiblockValidation.Mismatch.Kind.EXTRA_BLOCK),
+                "A non-air block where air is required is EXTRA_BLOCK");
+        h.setBlock(new BlockPos(3, 2, 2), Blocks.STONE.defaultBlockState());
+        h.setBlock(new BlockPos(4, 2, 2), Blocks.AIR.defaultBlockState());
+        var wrong = definition.match(h.getLevel(), anchor, Direction.NORTH);
+        h.assertTrue(wrong.isInvalid() && wrong.mismatches().size() == 1
+                        && wrong.mismatches().get(0).kind() == MultiblockValidation.Mismatch.Kind.WRONG_BLOCK,
+                "A present but wrong required block is WRONG_BLOCK");
+
+        MultiblockTestContent.ensureDefinitionRegistered();
+        var family = MultiblockRegistry.requireFamily(MultiblockTestContent.TIER_FAMILY_ID);
+        var noTier = family.resolve(h.getLevel(), anchor, Direction.NORTH);
+        h.assertTrue(noTier.isInvalid() && noTier.allTiersFailed() && noTier.tier() >= 1,
+                "When every tier fails, the family result keeps the nearest candidate tier and marks allTiersFailed");
+        h.succeed();
+    }
+
+    @GameTest(template = "alchemy_test")
+    public static void multiblockValidationBudgetIsPerTick(GameTestHelper h) {
+        long tick = Long.MAX_VALUE - 100;
+        for (int i = 0; i < MultiblockControllerBlockEntity.MAX_VALIDATIONS_PER_TICK; i++) {
+            h.assertTrue(MultiblockControllerTracker.tryAcquireValidation(h.getLevel(), tick),
+                    "The per-tick budget grants validation " + (i + 1));
+        }
+        h.assertTrue(!MultiblockControllerTracker.tryAcquireValidation(h.getLevel(), tick),
+                "A validation beyond the per-tick cap is deferred");
+        h.assertTrue(MultiblockControllerTracker.tryAcquireValidation(h.getLevel(), tick + 1),
+                "The next tick receives a fresh validation budget");
+        h.succeed();
     }
 
     private static MultiblockTestControllerEntity controller(GameTestHelper h) {

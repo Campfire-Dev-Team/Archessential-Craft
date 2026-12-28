@@ -3,6 +3,12 @@ package io.github.SanWhite0.archessential.multiblock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -13,6 +19,7 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.util.LazyOptional;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,6 +33,8 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
     public enum StructureState { UNFORMED, FORMED, PENDING }
 
     public static final int RETRY_INTERVAL_TICKS = 20;
+    /** Upper bound of full structure validations started per server tick per level. */
+    public static final int MAX_VALIDATIONS_PER_TICK = 64;
 
     private StructureState structureState = StructureState.PENDING;
     private boolean structureDirty = true;
@@ -35,6 +44,10 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
     @Nullable private MultiblockMatch lastMatch;
     private final MultiblockCapabilityGate capabilities = new MultiblockCapabilityGate(this::isFormed);
     private final Set<BlockPos> boundPorts = new LinkedHashSet<>();
+    private final Set<BlockPos> changedPositions = new LinkedHashSet<>();
+    private StructureState syncedState = StructureState.PENDING;
+    private int syncedTier;
+    private List<String> syncedModules = List.of();
 
     protected MultiblockControllerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -109,6 +122,11 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
         return structureState == StructureState.FORMED && lastMatch != null ? lastMatch.tier() : 0;
     }
 
+    /** Last summary sent to (or received from) the client; client code must not use server validator state. */
+    public final StructureState syncedStructureState() { return syncedState; }
+    public final int syncedTier() { return syncedTier; }
+    public final List<String> syncedModules() { return syncedModules; }
+
     public final List<MultiblockValidation.Mismatch> structureMismatches() {
         return lastMatch == null ? List.of() : lastMatch.mismatches();
     }
@@ -116,6 +134,11 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
     /** Cheap and idempotent: multiple block mutations in one tick coalesce into one check next tick. */
     public final void markStructureDirty() {
         structureDirty = true;
+    }
+
+    /** Called by the tracker for block events inside this controller's footprint; filtered at tick time. */
+    final void noteBlockChanged(BlockPos pos) {
+        changedPositions.add(pos.immutable());
     }
 
     /** Diagnostics/tests: number of full validator passes executed by this controller. */
@@ -138,6 +161,7 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
                 ? MultiblockRegistry.find(definitionId).orElse(null) : null;
         if (familyId != null ? family == null : definitionId == null || definition == null) {
             structureDirty = false;
+            changedPositions.clear();
             lastMatch = null;
             nextRetryGameTime = now + RETRY_INTERVAL_TICKS;
             changeState(StructureState.UNFORMED, null);
@@ -151,6 +175,7 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
                 && !(family != null ? family.bounds(worldPosition, facing).isLoaded(level)
                                     : definition.bounds(worldPosition, facing).isLoaded(level))) {
             structureDirty = false;
+            changedPositions.clear();
             lastMatch = null;
             nextRetryGameTime = now + RETRY_INTERVAL_TICKS;
             changeState(StructureState.PENDING, null);
@@ -159,15 +184,24 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
             return;
         }
 
-        if (!structureDirty && (structureState == StructureState.FORMED || now < nextRetryGameTime)) return;
+        boolean retryDue = structureState != StructureState.FORMED && now >= nextRetryGameTime;
+        if (!structureDirty && changedPositions.isEmpty() && !retryDue) return;
+        if (!structureDirty && structureState == StructureState.FORMED
+                && changedPositionsStillMatch()) {
+            changedPositions.clear();
+            return;
+        }
+        if (!(level instanceof ServerLevel server)) return;
+        if (!MultiblockControllerTracker.tryAcquireValidation(server, now)) return;
         structureDirty = false;
+        changedPositions.clear();
         MultiblockMatch match;
         if (family != null) {
             match = family.resolve(level, worldPosition, facing);
         } else {
             match = definition.matcher().match(level, worldPosition, facing, definition);
         }
-        if (match.isFormed() && level instanceof ServerLevel server) {
+        if (match.isFormed()) {
             List<MultiblockMatch.ClaimConflict> conflicts =
                     MultiblockClaims.conflicts(server, this, claimPositions(match));
             if (!conflicts.isEmpty()) match = match.withClaimConflicts(conflicts);
@@ -187,12 +221,10 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
                 changeState(StructureState.PENDING, match);
             }
         }
-        if (level instanceof ServerLevel server) {
-            if (structureState == StructureState.FORMED) {
-                MultiblockClaims.replace(server, this, claimPositions(match));
-            } else {
-                MultiblockClaims.release(server, this);
-            }
+        if (structureState == StructureState.FORMED) {
+            MultiblockClaims.replace(server, this, claimPositions(match));
+        } else {
+            MultiblockClaims.release(server, this);
         }
         refreshPorts(match);
         if (previousState == StructureState.FORMED && structureState == StructureState.FORMED
@@ -205,6 +237,7 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
                 onMatchedModulesChanged(previousModules, match.matchedModules(), match);
             }
         }
+        syncIfChanged();
     }
 
     /** Called only when the lifecycle state actually changes; never destructive on PENDING. */
@@ -295,6 +328,36 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
         if (level instanceof ServerLevel server) MultiblockClaims.release(server, this);
     }
 
+    /**
+     * A formed fixed-pattern structure only needs a full revalidation when a changed position no longer
+     * satisfies what it is expected to be right now. Neighbor notifications for positions that still
+     * match (including present optional modules and absent cells) are dropped without scanning the structure.
+     * Custom matchers and unknown positions stay conservative and always revalidate.
+     */
+    private boolean changedPositionsStillMatch() {
+        if (lastMatch == null || !lastMatch.isFormed() || level == null) return false;
+        MultiblockDefinition definition = lastMatch.definition();
+        if (definition.matcher() != FixedPatternMatcher.INSTANCE) return false;
+        MultiblockPattern pattern = definition.pattern();
+        MultiblockMatch match = lastMatch;
+        for (BlockPos pos : changedPositions) {
+            MultiblockPattern.Cell cell = pattern.cellAt(match.anchor(), pos, match.rotation());
+            if (cell == null) return false;
+            BlockPredicate expected;
+            if (cell.optionalModule() == null) {
+                expected = cell.predicate();
+            } else {
+                MultiblockModule module = pattern.optionalModule(cell.optionalModule());
+                if (module == null) return false;
+                boolean present = match.matchedModules().stream()
+                        .anyMatch(matched -> matched.id().equals(module.id()));
+                expected = present ? module.present() : module.absent();
+            }
+            if (!expected.matches(level.getBlockState(pos))) return false;
+        }
+        return true;
+    }
+
     final boolean isBlockPotentiallyRelevant(BlockPos pos) {
         if (level == null || pos.equals(worldPosition)) return false;
         Direction facing = facingOrDefault();
@@ -321,6 +384,58 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
         capabilities.invalidate();
         invalidatePortCapabilities();
         onStructureStateChanged(previous, next, match == null ? null : MultiblockValidation.fromMatch(match));
+        syncIfChanged();
+    }
+
+    private void syncIfChanged() {
+        if (!(level instanceof ServerLevel server)) return;
+        StructureState state = structureState;
+        int tier = state == StructureState.FORMED && lastMatch != null ? lastMatch.tier() : 0;
+        List<String> modules = state == StructureState.FORMED && lastMatch != null
+                ? lastMatch.matchedModules().stream().map(MultiblockMatch.MatchedModule::id).toList()
+                : List.of();
+        if (state == syncedState && tier == syncedTier && modules.equals(syncedModules)) return;
+        syncedState = state;
+        syncedTier = tier;
+        syncedModules = List.copyOf(modules);
+        server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("SyncState", structureState.name());
+        tag.putInt("SyncTier", currentTier());
+        ListTag modules = new ListTag();
+        if (structureState == StructureState.FORMED && lastMatch != null) {
+            for (MultiblockMatch.MatchedModule module : lastMatch.matchedModules()) {
+                modules.add(StringTag.valueOf(module.id()));
+            }
+        }
+        tag.put("SyncModules", modules);
+        return tag;
+    }
+
+    @Nullable
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** Reads the summary-only client payload; safe on both sides and intentionally ignores gameplay fields. */
+    void readSyncedTag(CompoundTag tag) {
+        StructureState parsed;
+        try {
+            parsed = StructureState.valueOf(tag.getString("SyncState"));
+        } catch (IllegalArgumentException invalidState) {
+            parsed = StructureState.PENDING;
+        }
+        syncedState = parsed;
+        syncedTier = Math.max(0, tag.getInt("SyncTier"));
+        ListTag modules = tag.getList("SyncModules", Tag.TAG_STRING);
+        List<String> ids = new ArrayList<>(modules.size());
+        for (int i = 0; i < modules.size(); i++) ids.add(modules.getString(i));
+        syncedModules = List.copyOf(ids);
     }
 
     private void resetStructureState() {
@@ -328,6 +443,7 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
         nextRetryGameTime = 0L;
         lastFacing = null;
         lastMatch = null;
+        changedPositions.clear();
         releaseClaims();
         changeState(StructureState.PENDING, null);
         boundPorts.clear();
@@ -344,12 +460,18 @@ public abstract class MultiblockControllerBlockEntity extends BlockEntity {
     @Override
     public void onLoad() {
         super.onLoad();
+        if (level != null && level.isClientSide) return;
         if (level instanceof ServerLevel server) MultiblockControllerTracker.add(server, this);
         resetStructureState();
     }
 
     @Override
     public void load(CompoundTag tag) {
+        if (level != null && level.isClientSide) {
+            super.load(tag);
+            readSyncedTag(tag);
+            return;
+        }
         super.load(tag);
         resetStructureState();
     }

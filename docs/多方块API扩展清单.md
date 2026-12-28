@@ -1,12 +1,12 @@
 # 多方块 API 扩展清单
 
-> 日期：2026-12-28（P0、P1 完成后更新）
-> 现状基线：[多方块框架](多方块框架.md)（固定图案层 + P0 匹配/tier/模块 + P1 门禁/I/O/端口/所有权）。
+> 日期：2026-12-28（P0、P1、P2 主体完成后更新）
+> 现状基线：[多方块框架](多方块框架.md)（固定图案层 + P0 匹配/tier/模块 + P1 门禁/I/O/端口/所有权 + P2 错误/过滤/预算/摘要同步/调试命令）。
 > 设计依据：[多方块结构实现研究](多方块结构实现研究.md)。
 
 ## 一句话结论
 
-`multiblock` 包现在有 P0 的富匹配结果、可插拔 matcher、tier 家族升级、固定位置可选模块基础，以及 P1 的能力门禁、物品 I/O 视图、原子输出事务、端口代理和结构所有权。还没做的是模块数量/互斥/重复阵列、每 tier 朝向白名单、更专用端口变体和 P2 的性能/同步/可观测性；下面保留完整清单。
+`multiblock` 包现在有 P0 的富匹配结果、可插拔 matcher、tier 家族升级、固定位置可选模块基础，P1 的能力门禁、物品 I/O 视图、原子输出事务、端口代理和结构所有权，以及 P2 的错误分类、状态变化过滤、校验预算、客户端摘要同步和 `/multiblock status` 调试命令。剩下的主要是跨区块/存档/真实客户端验证、预览/Jade 可视化和测试夹具隔离；P0/P1 的模块约束与额外端口变体也仍按需再做。
 
 ## P0：先升级结构定义与匹配结果
 
@@ -36,31 +36,33 @@
 
 ## P2：生命周期性能、同步与可观测性
 
-- [ ] **结构化错误**：缺失格、多余格、模块冲突、tier 不足分类输出；保留坐标/期望/实际，并补充错误类型。
-- [ ] **批量变更预算**：大爆炸或一次性建造时限制每 tick 最大校验数，或使用延迟队列防卡顿；当前只有 dirty + 合并，还没有预算/节流。
-- [ ] **状态型部件变化过滤**：现在包围盒内任何 blockstate 变化都会标 dirty（控制器自己除外）；可改为检查该位置匹配结果是否真的变化。
-- [ ] **完整区块/存档验证测试**：跨区块卸载→PENDING→加载重验、服务器重启、升级期间区块卸载、维度卸载清理。
-- [ ] **客户端同步**：只同步 formed/tier/modules/摘要一次；客户端不跑 validator；可加 `getUpdatePacket`、BE 渲染边界。
-- [ ] **预览/自动建造/调试**：复用同一个 PatternDefinition 做 ghost 预览、错误高亮、`/multiblock validate` 调试命令、Jade 显示缺失模块。
+- [x] **结构化错误**：`MultiblockValidation.Mismatch` 增加 `Kind`（`MISSING_BLOCK` / `EXTRA_BLOCK` / `WRONG_BLOCK` / `MODULE_INCOMPLETE`），保留坐标/token/期望/实际；`describeMismatch` 带类型前缀；旧四参数构造兼容。所有权冲突在 `claimConflicts()`；tier 家族全失败用 `allTiersFailed()` + 最近候选 tier/mismatches 表达。未实现的模块互斥暂无独立错误类型，也没有单独的 `TIER_UNMET` 类型。
+- [x] **批量变更预算**：每 `ServerLevel` 每 tick 最多启动 `MAX_VALIDATIONS_PER_TICK = 64` 次完整校验；超出的控制器保留脏状态（`structureDirty`/`changedPositions`）下一 tick 再试。测试覆盖额度本身的 64→拒绝→下一 tick 恢复；上限是常量，没有用 65 台真实控制器做 GameTest。
+- [x] **状态型部件变化过滤**：tracker 把包围盒内的变化坐标记入 `changedPositions`；已成形的固定图案控制器在 tick 时检查这些坐标是否仍满足当前匹配的期望（必需格谓词、已装模块 present、未装模块 absent），仍满足就丢弃而不再校验、不消耗预算；位置不在当前 pattern 或自定义 matcher 时保守重验。机器依赖谓词之外的 blockstate 时需自行 `markStructureDirty()`。
+- [ ] **完整区块/存档与真实客户端验证**：跨区块卸载→PENDING→加载重验、服务器重启、升级期间区块卸载、维度卸载、真实客户端渲染/网络收包仍未补自动化测试。
+- [x] **客户端摘要同步**：控制器实现 `getUpdateTag`/`getUpdatePacket`，客户端 `load` 只读 `SyncState/SyncTier/SyncModules`（不跑 validator、不含库存/坐标/错误详情）；仅在状态/tier/模块集合变化时发送，值不变不重复发包。客户端用 `syncedStructureState()/syncedTier()/syncedModules()`。GameTest 覆盖 tag 内容、客户端读取函数和摘要变化；真实客户端渲染与专用网络包未测。
+- [x] **调试命令**：`/multiblock status [radius]`（权限等级 2，默认 16 格、最多列 16 个）按距离列出已加载控制器的状态/tier/来源/模块/所有权冲突数/最近候选标记及前 3 条错误；`MultiblockCommands.describe` 有测试。
+- [ ] **预览/自动建造/可视化**：ghost 预览、错误高亮、自动建造、Jade 显示缺失模块、`/multiblock validate <pos>` 仍未做。
 - [ ] **数据驱动注册**：代码注册仍是主路径；以后可加 datapack JSON、热重载、重复/遗漏 key 校验。现在明确不做。
-- [ ] **API 整理和去测试污染**：把内部测试夹具从生产注册路径隔离或移出；补全 validator/registry 扩展点、版本兼容和 Javadoc。
+- [ ] **API 整理和去测试污染**：测试夹具仍通过主源码注册路径进入生产 JAR（Forge GameTest 发现需要）；还没有把它们隔离/移出。Javadoc 与兼容说明只覆盖了新增公开 API。
 
 ## 现在已有什么（不需要重做）
 
 - 固定 ASCII 图案 `MultiblockPattern`，最大 125 格，四向水平旋转，默认锚点 `C`。
 - `BlockPredicate`：`block`、`tag`、`anyOf`、`air`、`any` 和自定义谓词。
 - 代码注册：`MultiblockRegistry.register(new MultiblockDefinition(id, pattern))`，以及 `register(MultiblockFamily)`。
-- 富匹配结果 `MultiblockMatch`：`FORMED / INVALID / NOT_LOADED`、tier、全部 parts、mismatch 坐标/期望/实际、`matchedModules`、`claimConflicts`；`MultiblockValidator` / `MultiblockValidation` 保留为兼容入口和视图。
+- 富匹配结果 `MultiblockMatch`：`FORMED / INVALID / NOT_LOADED`、tier、全部 parts、带类型的 mismatch（坐标/期望/实际/kind）、`matchedModules`、`claimConflicts`、`allTiersFailed`；`MultiblockValidator` / `MultiblockValidation` 保留为兼容入口和视图。
 - 可插拔 `MultiblockMatcher`，固定图案实现为 `FixedPatternMatcher`。
 - tier 家族：`MultiblockFamily` / `TierDefinition` 从高到低解析、`currentTier()`、`onTierChanged`；升级只换结构件并保持控制器实例。
 - 固定位置可选模块：`pattern.optional(...)` 整组存在或整组缺席，带 `matchedModules` 与 `onMatchedModulesChanged`。
 - `MultiblockControllerBlockEntity`：事件驱动 dirty、下一 tick 合并校验、未成形每 20 tick 重试、区块 `PENDING`、读档重验、状态/tier/模块回调。
-- `MultiblockControllerTracker` + `MultiblockEvents`：放置/破坏/邻居通知/爆炸只标记包围盒覆盖到的控制器。
+- `MultiblockControllerTracker` + `MultiblockEvents`：放置/破坏/邻居通知/爆炸只记录包围盒覆盖到的控制器的变化坐标；每 tick 每维度 64 次校验预算；状态型过滤跳过仍满足期望的坐标。
 - 能力门禁 `MultiblockCapabilityGate`、物品视图 `MultiblockItemIo`、原子输出事务 `MultiblockTransfers`。
 - 端口代理：`MultiblockPortKind`、`MultiblockPortBlock`、`MultiblockPortBlockEntity`，控制器自动绑定/解绑端口。
 - 结构所有权：`MultiblockClaims`（运行时）与 `MultiblockMatch.ClaimConflict`；控制器成形时认领、失效/移除时释放。
-- 测试夹具演示能力门禁、tier 库存保持、物品端口代理和重叠结构所有权。
-- 11 项 `MultiblockGameTests`（项目共 36 项）：四向坐标、自定义 matcher、成形/失效/能力门禁/合批校验、朝向重验、tier 升降与失效恢复库存保持、可选模块语义与回调、能力门禁通配/按面/失效、物品 I/O 角色与预留、原子传输、ITEM 端口代理、重叠所有权。
+- 客户端摘要同步（`getUpdateTag`/`getUpdatePacket` + 客户端 `load` 读取 `SyncState/SyncTier/SyncModules`，`synced...` getters）与 `/multiblock status [radius]` 调试命令。
+- 测试夹具演示能力门禁、tier 库存保持、物品端口代理、重叠结构所有权、分类错误、过滤与预算。
+- 13 项 `MultiblockGameTests`（项目共 38 项）：四向坐标、自定义 matcher、成形/失效/能力门禁/合批校验、朝向重验、tier 升降与失效恢复库存保持、可选模块语义与回调、能力门禁通配/按面/失效、物品 I/O 角色与预留、原子传输、ITEM 端口代理、重叠所有权、错误分类与家族全失败、邻居通知过滤与校验预算、客户端摘要读取与同步内容。
 
 ## 范围限制（当前明确没有）
 
@@ -69,16 +71,18 @@
 - 可选模块只支持固定位置整组全有或全无；没有 min/max 数量、互斥、重复模块阵列、子图案或偏移拼接。
 - 没有每 tier 的旋转/镜像白名单；也没有脱离 tier 家族的通用多候选优先级。
 - 没有内置的输入/输出端口方块变体、自动推拉定时器或容器内容物返还策略；端口只按 `providePortCapability` 代理控制器视图，`FLUID`/`ENERGY`/`MANA` 端口只有类型常量，未做端到端测试。
-- 结构认领只在运行时存在，不持久化，也没有调试命令查看；冲突时不会回退尝试更低 tier，且暂不处理认领 owner 在区块卸载/重载边界上的竞争（由重新校验接管）。
+- 结构认领只在运行时存在，不持久化；`/multiblock status` 只能查看附近已加载控制器的冲突数量，不能列出冲突坐标明细。冲突时不会回退尝试更低 tier；区块卸载/重载边界上的竞争由重新校验接管，没有专门的协调。
 - 没有真实多方块机器的容量/配方公式 helper；`currentTier()`/`matchedModules` 已可供机器使用。
-- 没有自动加载区块、客户端预览/同步。
+- 没有自动加载区块；客户端只有摘要同步，没有 ghost 预览/渲染器或 Jade 集成；没有真实客户端渲染/网络包自动化测试。
+- 没有跨区块卸载/重启/升级期间区块卸载的自动化测试；没有把测试夹具从主源码注册路径隔离；没有数据驱动注册。
+- 校验预算上限固定 64，不可配置；没有大爆炸/65+ 控制器压力测试。
 
 ## 建议的下一步
 
-P0、P1 主体已完成（见上）；接下来按 P2 推进：
+P0、P1、P2 主体已完成（见上）。接下来如果继续，按剩余未勾项推进：
 
-1. **结构化错误**：把 `claimConflicts`、模块缺失/部分存在、tier 不足、缺失格统一成分类错误。
-2. **批量预算与状态型过滤**：限制每 tick 校验数量，比较该位置匹配结果而不是任何 blockstate 变化都标 dirty。
-3. **区块/存档测试、客户端同步、调试/预览与 API 整理**。
+1. **验证补齐**：跨区块/重启/升级卸载的结构生命周期测试，真实客户端的摘要同步与渲染测试。
+2. **可视化与工具**：ghost 预览、错误高亮、Jade 缺失模块显示、自动建造；复用同一 Pattern/Definition。
+3. **工程整理**：把测试夹具从生产注册路径隔离；按需补 P1 的更多端口类型实测/总线变体/机器拆解掉落实测，以及 P0 的模块数量/互斥/重复阵列/每 tier 朝向白名单。
 
-P1 留下的未勾项（更多端口类型实测、机器拆解掉落实测、内置总线变体）和 P0 余项（模块数量/互斥/重复阵列、每 tier 朝向白名单）等实际机器需要时再做；模块数量上下限不进入当前固定图案层，避免在没机器需求前堆伪通用规则。
+数据驱动 JSON/数据包注册仍明确不做；模块数量上下限不进入当前固定图案层，等真实机器提出需求再建模，避免堆伪通用规则。

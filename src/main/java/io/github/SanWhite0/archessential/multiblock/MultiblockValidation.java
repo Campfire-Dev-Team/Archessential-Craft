@@ -10,7 +10,21 @@ import java.util.Objects;
 public final class MultiblockValidation {
     public enum Status { FORMED, INVALID, NOT_LOADED }
 
-    public record Mismatch(BlockPos worldPos, char token, BlockPredicate expected, BlockState actual) {}
+    public record Mismatch(BlockPos worldPos, char token, BlockPredicate expected, BlockState actual, Kind kind) {
+        public enum Kind { MISSING_BLOCK, EXTRA_BLOCK, WRONG_BLOCK, MODULE_INCOMPLETE }
+
+        public Mismatch {
+            Objects.requireNonNull(worldPos, "worldPos");
+            Objects.requireNonNull(expected, "expected");
+            Objects.requireNonNull(actual, "actual");
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        /** Legacy four-argument constructor; unclassified callers get WRONG_BLOCK. */
+        public Mismatch(BlockPos worldPos, char token, BlockPredicate expected, BlockState actual) {
+            this(worldPos, token, expected, actual, Kind.WRONG_BLOCK);
+        }
+    }
 
     private final MultiblockDefinition definition;
     private final BlockPos anchor;
@@ -68,7 +82,7 @@ public final class MultiblockValidation {
 
     public static String describeMismatch(Mismatch mismatch) {
         Objects.requireNonNull(mismatch, "mismatch");
-        return mismatch.worldPos() + " token '" + mismatch.token() + "': expected "
+        return mismatch.kind() + " " + mismatch.worldPos() + " token '" + mismatch.token() + "': expected "
                 + mismatch.expected().describe() + ", got " + mismatch.actual().getBlock();
     }
 }

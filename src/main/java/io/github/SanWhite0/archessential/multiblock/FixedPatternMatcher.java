@@ -2,6 +2,7 @@ package io.github.SanWhite0.archessential.multiblock;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
@@ -36,7 +37,8 @@ public final class FixedPatternMatcher implements MultiblockMatcher {
             if (cell.optionalModule() == null) {
                 parts.add(worldPos);
                 if (!cell.predicate().matches(state))
-                    mismatches.add(new MultiblockValidation.Mismatch(worldPos, cell.token(), cell.predicate(), state));
+                    mismatches.add(new MultiblockValidation.Mismatch(worldPos, cell.token(), cell.predicate(), state,
+                            classify(cell.predicate(), state)));
             } else {
                 optionalSamples.computeIfAbsent(cell.optionalModule(), ignored -> new ArrayList<>())
                         .add(new OptionalSample(cell, worldPos, state));
@@ -56,7 +58,7 @@ public final class FixedPatternMatcher implements MultiblockMatcher {
                 for (OptionalSample sample : samples) {
                     if (!module.present().matches(sample.state()))
                         mismatches.add(new MultiblockValidation.Mismatch(sample.pos(), sample.cell().token(),
-                                module.present(), sample.state()));
+                                module.present(), sample.state(), MultiblockValidation.Mismatch.Kind.MODULE_INCOMPLETE));
                 }
             }
         }
@@ -67,4 +69,11 @@ public final class FixedPatternMatcher implements MultiblockMatcher {
     }
 
     private record OptionalSample(MultiblockPattern.Cell cell, BlockPos pos, BlockState state) {}
+
+    private static MultiblockValidation.Mismatch.Kind classify(BlockPredicate expected, BlockState actual) {
+        if (actual.isAir()) return MultiblockValidation.Mismatch.Kind.MISSING_BLOCK;
+        if (expected.matches(Blocks.AIR.defaultBlockState()))
+            return MultiblockValidation.Mismatch.Kind.EXTRA_BLOCK;
+        return MultiblockValidation.Mismatch.Kind.WRONG_BLOCK;
+    }
 }
