@@ -36,11 +36,12 @@ public final class MultiblockMatch {
     private final List<MultiblockValidation.Mismatch> mismatches;
     private final List<MatchedModule> matchedModules;
     private final List<ClaimConflict> claimConflicts;
+    private final boolean allTiersFailed;
 
     private MultiblockMatch(Status status, MultiblockDefinition definition, BlockPos anchor,
                             MultiblockRotation rotation, int tier, List<BlockPos> parts,
                             List<MultiblockValidation.Mismatch> mismatches, List<MatchedModule> matchedModules,
-                            List<ClaimConflict> claimConflicts) {
+                            List<ClaimConflict> claimConflicts, boolean allTiersFailed) {
         this.status = Objects.requireNonNull(status, "status");
         this.definition = Objects.requireNonNull(definition, "definition");
         this.anchor = Objects.requireNonNull(anchor, "anchor");
@@ -50,34 +51,35 @@ public final class MultiblockMatch {
         this.mismatches = List.copyOf(mismatches);
         this.matchedModules = List.copyOf(matchedModules);
         this.claimConflicts = List.copyOf(claimConflicts);
+        this.allTiersFailed = allTiersFailed;
     }
 
     static MultiblockMatch formed(MultiblockDefinition definition, BlockPos anchor, MultiblockRotation rotation,
                                   List<BlockPos> parts) {
         return new MultiblockMatch(Status.FORMED, definition, anchor, rotation, 0,
-                parts, List.of(), List.of(), List.of());
+                parts, List.of(), List.of(), List.of(), false);
     }
 
     static MultiblockMatch invalid(MultiblockDefinition definition, BlockPos anchor, MultiblockRotation rotation,
                                    List<BlockPos> parts, List<MultiblockValidation.Mismatch> mismatches) {
         return new MultiblockMatch(Status.INVALID, definition, anchor, rotation, 0,
-                parts, mismatches, List.of(), List.of());
+                parts, mismatches, List.of(), List.of(), false);
     }
 
     static MultiblockMatch notLoaded(MultiblockDefinition definition, BlockPos anchor, MultiblockRotation rotation) {
         return new MultiblockMatch(Status.NOT_LOADED, definition, anchor, rotation, 0,
-                List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), false);
     }
 
     /** Copy carrying a resolved tier and optional modules supplied by a family matcher. */
     public MultiblockMatch annotate(int tier, List<MatchedModule> modules) {
         return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches, modules,
-                claimConflicts);
+                claimConflicts, allTiersFailed);
     }
 
     public MultiblockMatch withTier(int tier) {
         return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches, matchedModules,
-                claimConflicts);
+                claimConflicts, allTiersFailed);
     }
 
     /**
@@ -88,7 +90,13 @@ public final class MultiblockMatch {
         Objects.requireNonNull(conflicts, "conflicts");
         if (conflicts.isEmpty()) return this;
         return new MultiblockMatch(Status.INVALID, definition, anchor, rotation, tier, parts, mismatches,
-                matchedModules, conflicts);
+                matchedModules, conflicts, allTiersFailed);
+    }
+
+    /** Marks a family result where every tier candidate failed; the tier/mismatches belong to the nearest candidate. */
+    public MultiblockMatch withAllTiersFailed() {
+        return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches,
+                matchedModules, claimConflicts, true);
     }
 
     public Status status() { return status; }
@@ -104,4 +112,6 @@ public final class MultiblockMatch {
     public List<MultiblockValidation.Mismatch> mismatches() { return mismatches; }
     public List<MatchedModule> matchedModules() { return matchedModules; }
     public List<ClaimConflict> claimConflicts() { return claimConflicts; }
+    /** True when a {@link MultiblockFamily} tried every tier and none formed. */
+    public boolean allTiersFailed() { return allTiersFailed; }
 }

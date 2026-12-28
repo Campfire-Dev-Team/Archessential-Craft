@@ -56,6 +56,26 @@ public final class MultiblockPattern {
     public List<Cell> cells() { return cells; }
     public List<MultiblockModule> optionalModules() { return optionalModules; }
 
+    /** Returns the pattern cell that maps to {@code worldPos} under the given anchor/rotation, or null. */
+    @Nullable
+    public Cell cellAt(BlockPos anchor, BlockPos worldPos, MultiblockRotation rotation) {
+        Objects.requireNonNull(anchor, "anchor");
+        Objects.requireNonNull(worldPos, "worldPos");
+        Objects.requireNonNull(rotation, "rotation");
+        for (Cell cell : cells) {
+            if (worldPosition(anchor, cell, rotation).equals(worldPos)) return cell;
+        }
+        return null;
+    }
+
+    @Nullable
+    public MultiblockModule optionalModule(String moduleId) {
+        for (MultiblockModule module : optionalModules) {
+            if (module.id().equals(moduleId)) return module;
+        }
+        return null;
+    }
+
     public BlockPos worldPosition(BlockPos anchor, Cell cell, MultiblockRotation rotation) {
         Objects.requireNonNull(anchor, "anchor");
         Objects.requireNonNull(cell, "cell");

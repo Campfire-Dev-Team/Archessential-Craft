@@ -63,7 +63,7 @@ public final class MultiblockFamily {
             if (bestInvalid == null || result.mismatches().size() < bestInvalid.mismatches().size())
                 bestInvalid = result.withTier(tier.tier());
         }
-        return Objects.requireNonNull(bestInvalid);
+        return Objects.requireNonNull(bestInvalid).withAllTiersFailed();
     }
 
     /** Union of all tier footprints; used by the controller for chunk-loaded checks. */
