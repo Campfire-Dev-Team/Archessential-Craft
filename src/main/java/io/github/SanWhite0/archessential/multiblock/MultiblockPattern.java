@@ -3,6 +3,7 @@ package io.github.SanWhite0.archessential.multiblock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +19,8 @@ public final class MultiblockPattern {
     /** Keeps a first version bounded to a 5x5x5 budget while still allowing non-cubic cuboids. */
     public static final int MAX_CELLS = 125;
 
-    public record Cell(int x, int y, int z, char token, BlockPredicate predicate) {}
+    public record Cell(int x, int y, int z, char token, BlockPredicate predicate,
+                       @Nullable String optionalModule) {}
 
     private final int width;
     private final int height;
@@ -27,8 +29,10 @@ public final class MultiblockPattern {
     private final int anchorY;
     private final int anchorZ;
     private final List<Cell> cells;
+    private final List<MultiblockModule> optionalModules;
 
-    private MultiblockPattern(int width, int height, int depth, int anchorX, int anchorY, int anchorZ, List<Cell> cells) {
+    private MultiblockPattern(int width, int height, int depth, int anchorX, int anchorY, int anchorZ,
+                              List<Cell> cells, List<MultiblockModule> optionalModules) {
         this.width = width;
         this.height = height;
         this.depth = depth;
@@ -36,6 +40,7 @@ public final class MultiblockPattern {
         this.anchorY = anchorY;
         this.anchorZ = anchorZ;
         this.cells = List.copyOf(cells);
+        this.optionalModules = List.copyOf(optionalModules);
     }
 
     public static Builder builder() {
@@ -49,6 +54,7 @@ public final class MultiblockPattern {
     public int anchorY() { return anchorY; }
     public int anchorZ() { return anchorZ; }
     public List<Cell> cells() { return cells; }
+    public List<MultiblockModule> optionalModules() { return optionalModules; }
 
     public BlockPos worldPosition(BlockPos anchor, Cell cell, MultiblockRotation rotation) {
         Objects.requireNonNull(anchor, "anchor");
@@ -91,6 +97,7 @@ public final class MultiblockPattern {
     public static final class Builder {
         private final List<List<String>> layers = new ArrayList<>();
         private final Map<Character, BlockPredicate> tokens = new LinkedHashMap<>();
+        private final Map<String, MultiblockModule> optionalModules = new LinkedHashMap<>();
         private char anchorToken = 'C';
 
         public Builder layer(String... rows) {
@@ -107,6 +114,7 @@ public final class MultiblockPattern {
 
         public Builder where(char token, BlockPredicate predicate) {
             Objects.requireNonNull(predicate, "predicate");
+            ensureTokenUnused(token);
             if (tokens.put(token, predicate) != null)
                 throw new IllegalArgumentException("Token '" + token + "' is already mapped");
             return this;
@@ -120,6 +128,37 @@ public final class MultiblockPattern {
             return where(token, BlockPredicate.tag(tag));
         }
 
+        /** Declare one optional add-on module token; absent cells must be air. */
+        public Builder optional(String moduleId, char token, BlockPredicate present) {
+            return optional(moduleId, token, present, BlockPredicate.air());
+        }
+
+        public Builder optional(String moduleId, char token, Block block) {
+            return optional(moduleId, token, BlockPredicate.block(block));
+        }
+
+        public Builder optional(String moduleId, char token, TagKey<Block> tag) {
+            return optional(moduleId, token, BlockPredicate.tag(tag));
+        }
+
+        public Builder optional(String moduleId, char token, BlockPredicate present, BlockPredicate absent) {
+            Objects.requireNonNull(moduleId, "moduleId");
+            Objects.requireNonNull(present, "present");
+            Objects.requireNonNull(absent, "absent");
+            if (moduleId.isBlank()) throw new IllegalArgumentException("Optional module id must not be blank");
+            if (optionalModules.containsKey(moduleId))
+                throw new IllegalArgumentException("Optional module '" + moduleId + "' is already defined");
+            ensureTokenUnused(token);
+            optionalModules.put(moduleId, new MultiblockModule(moduleId, token, present, absent));
+            return this;
+        }
+
+        private void ensureTokenUnused(char token) {
+            if (tokens.containsKey(token)) throw new IllegalArgumentException("Token '" + token + "' is already mapped");
+            for (MultiblockModule module : optionalModules.values())
+                if (module.token() == token) throw new IllegalArgumentException("Token '" + token + "' is already mapped");
+        }
+
         public MultiblockPattern build() {
             if (layers.isEmpty()) throw new IllegalArgumentException("A multiblock pattern needs at least one layer");
             int depth = layers.get(0).size();
@@ -130,7 +169,17 @@ public final class MultiblockPattern {
             if (totalCells > MAX_CELLS)
                 throw new IllegalArgumentException("Pattern has " + totalCells + " cells; the limit is " + MAX_CELLS);
 
+            Map<Character, MultiblockModule> modulesByToken = new LinkedHashMap<>();
+            for (MultiblockModule module : optionalModules.values()) {
+                if (module.token() == anchorToken)
+                    throw new IllegalArgumentException("The anchor token '" + anchorToken + "' cannot be an optional module");
+                if (tokens.containsKey(module.token()))
+                    throw new IllegalArgumentException("Token '" + module.token() + "' is both required and optional");
+                modulesByToken.put(module.token(), module);
+            }
+
             List<Cell> cells = new ArrayList<>((int) totalCells);
+            java.util.Set<String> usedModules = new java.util.HashSet<>();
             int anchorCount = 0;
             int anchorX = -1, anchorY = -1, anchorZ = -1;
             for (int y = 0; y < height; y++) {
@@ -144,9 +193,18 @@ public final class MultiblockPattern {
                     for (int x = 0; x < width; x++) {
                         char token = row.charAt(x);
                         BlockPredicate predicate = tokens.get(token);
+                        String optionalModule = null;
+                        if (predicate == null) {
+                            MultiblockModule module = modulesByToken.get(token);
+                            if (module != null) {
+                                predicate = module.present();
+                                optionalModule = module.id();
+                                usedModules.add(module.id());
+                            }
+                        }
                         if (predicate == null)
                             throw new IllegalArgumentException("No predicate registered for pattern token '" + token + "'");
-                        cells.add(new Cell(x, y, z, token, predicate));
+                        cells.add(new Cell(x, y, z, token, predicate, optionalModule));
                         if (token == anchorToken) {
                             anchorCount++;
                             anchorX = x;
@@ -158,7 +216,10 @@ public final class MultiblockPattern {
             }
             if (anchorCount != 1)
                 throw new IllegalArgumentException("Pattern must contain exactly one anchor token '" + anchorToken + "', found " + anchorCount);
-            return new MultiblockPattern(width, height, depth, anchorX, anchorY, anchorZ, cells);
+            if (usedModules.size() != optionalModules.size())
+                throw new IllegalArgumentException("Every optional module must appear in the pattern at least once");
+            return new MultiblockPattern(width, height, depth, anchorX, anchorY, anchorZ, cells,
+                    new ArrayList<>(optionalModules.values()));
         }
     }
 }
