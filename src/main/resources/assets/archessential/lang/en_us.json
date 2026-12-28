@@ -39,6 +39,8 @@
   "block.archessential.potion_mixer": "Potion Mixer",
   "block.archessential.multiblock_test_controller": "Multiblock Test Controller",
   "block.archessential.multiblock_test_tier_controller": "Multiblock Tier Test Controller",
+  "block.archessential.multiblock_test_item_port": "Multiblock Test Item Port",
+  "block.archessential.multiblock_test_line_controller": "Multiblock Overlap Test Controller",
   "item.archessential.conductive_mithril_ingot": "Conductive Mithril Ingot",
   "item.archessential.phase_steel_ingot": "Phase Steel Ingot",
   "item.archessential.ember_brass_ingot": "Ember Brass Ingot",

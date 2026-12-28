@@ -19,6 +19,14 @@ public final class MultiblockMatch {
         }
     }
 
+    /** A position that another formed controller already owns. */
+    public record ClaimConflict(BlockPos position, BlockPos owner) {
+        public ClaimConflict {
+            Objects.requireNonNull(position, "position");
+            Objects.requireNonNull(owner, "owner");
+        }
+    }
+
     private final Status status;
     private final MultiblockDefinition definition;
     private final BlockPos anchor;
@@ -27,10 +35,12 @@ public final class MultiblockMatch {
     private final List<BlockPos> parts;
     private final List<MultiblockValidation.Mismatch> mismatches;
     private final List<MatchedModule> matchedModules;
+    private final List<ClaimConflict> claimConflicts;
 
     private MultiblockMatch(Status status, MultiblockDefinition definition, BlockPos anchor,
                             MultiblockRotation rotation, int tier, List<BlockPos> parts,
-                            List<MultiblockValidation.Mismatch> mismatches, List<MatchedModule> matchedModules) {
+                            List<MultiblockValidation.Mismatch> mismatches, List<MatchedModule> matchedModules,
+                            List<ClaimConflict> claimConflicts) {
         this.status = Objects.requireNonNull(status, "status");
         this.definition = Objects.requireNonNull(definition, "definition");
         this.anchor = Objects.requireNonNull(anchor, "anchor");
@@ -39,32 +49,46 @@ public final class MultiblockMatch {
         this.parts = List.copyOf(parts);
         this.mismatches = List.copyOf(mismatches);
         this.matchedModules = List.copyOf(matchedModules);
+        this.claimConflicts = List.copyOf(claimConflicts);
     }
 
     static MultiblockMatch formed(MultiblockDefinition definition, BlockPos anchor, MultiblockRotation rotation,
                                   List<BlockPos> parts) {
         return new MultiblockMatch(Status.FORMED, definition, anchor, rotation, 0,
-                parts, List.of(), List.of());
+                parts, List.of(), List.of(), List.of());
     }
 
     static MultiblockMatch invalid(MultiblockDefinition definition, BlockPos anchor, MultiblockRotation rotation,
                                    List<BlockPos> parts, List<MultiblockValidation.Mismatch> mismatches) {
         return new MultiblockMatch(Status.INVALID, definition, anchor, rotation, 0,
-                parts, mismatches, List.of());
+                parts, mismatches, List.of(), List.of());
     }
 
     static MultiblockMatch notLoaded(MultiblockDefinition definition, BlockPos anchor, MultiblockRotation rotation) {
         return new MultiblockMatch(Status.NOT_LOADED, definition, anchor, rotation, 0,
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
     }
 
     /** Copy carrying a resolved tier and optional modules supplied by a family matcher. */
     public MultiblockMatch annotate(int tier, List<MatchedModule> modules) {
-        return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches, modules);
+        return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches, modules,
+                claimConflicts);
     }
 
     public MultiblockMatch withTier(int tier) {
-        return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches, matchedModules);
+        return new MultiblockMatch(status, definition, anchor, rotation, tier, parts, mismatches, matchedModules,
+                claimConflicts);
+    }
+
+    /**
+     * Marks a formed result as rejected because another controller owns some of its positions.
+     * The returned match is INVALID while keeping the candidate tier, parts and matched modules.
+     */
+    public MultiblockMatch withClaimConflicts(List<ClaimConflict> conflicts) {
+        Objects.requireNonNull(conflicts, "conflicts");
+        if (conflicts.isEmpty()) return this;
+        return new MultiblockMatch(Status.INVALID, definition, anchor, rotation, tier, parts, mismatches,
+                matchedModules, conflicts);
     }
 
     public Status status() { return status; }
@@ -79,4 +103,5 @@ public final class MultiblockMatch {
     public List<BlockPos> parts() { return parts; }
     public List<MultiblockValidation.Mismatch> mismatches() { return mismatches; }
     public List<MatchedModule> matchedModules() { return matchedModules; }
+    public List<ClaimConflict> claimConflicts() { return claimConflicts; }
 }
