@@ -43,6 +43,18 @@ public final class MultiblockValidation {
         return new MultiblockValidation(definition, anchor, rotation, Status.NOT_LOADED, List.of(), List.of());
     }
 
+    /** Compatibility view of a rich match for existing v1 callers. */
+    public static MultiblockValidation fromMatch(MultiblockMatch match) {
+        Objects.requireNonNull(match, "match");
+        Status status = switch (match.status()) {
+            case FORMED -> Status.FORMED;
+            case INVALID -> Status.INVALID;
+            case NOT_LOADED -> Status.NOT_LOADED;
+        };
+        return new MultiblockValidation(match.definition(), match.anchor(), match.rotation(), status,
+                match.parts(), match.mismatches());
+    }
+
     public MultiblockDefinition definition() { return definition; }
     public BlockPos anchor() { return anchor; }
     public MultiblockRotation rotation() { return rotation; }

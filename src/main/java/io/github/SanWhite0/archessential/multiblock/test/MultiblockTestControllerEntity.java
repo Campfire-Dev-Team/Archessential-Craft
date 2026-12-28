@@ -1,6 +1,7 @@
 package io.github.SanWhite0.archessential.multiblock.test;
 
 import io.github.SanWhite0.archessential.multiblock.MultiblockControllerBlockEntity;
+import io.github.SanWhite0.archessential.multiblock.MultiblockMatch;
 import io.github.SanWhite0.archessential.multiblock.MultiblockValidation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,10 +15,13 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /** Minimal health-agnostic reference controller; the one-slot handler demonstrates cap gating. */
 public final class MultiblockTestControllerEntity extends MultiblockControllerBlockEntity {
     private final ItemStackHandler inventory = new ItemStackHandler(1);
     private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> inventory);
+    private int moduleChanges;
 
     public MultiblockTestControllerEntity(BlockPos pos, BlockState state) {
         super(MultiblockTestContent.CONTROLLER_ENTITY.get(), pos, state);
@@ -39,6 +43,17 @@ public final class MultiblockTestControllerEntity extends MultiblockControllerBl
         // Old LazyOptional references are deliberately invalidated on every transition.
         itemHandler.invalidate();
         if (current == StructureState.FORMED) itemHandler = LazyOptional.of(() -> inventory);
+    }
+
+    @Override
+    protected void onMatchedModulesChanged(List<MultiblockMatch.MatchedModule> previousModules,
+                                           List<MultiblockMatch.MatchedModule> currentModules,
+                                           MultiblockMatch match) {
+        moduleChanges++;
+    }
+
+    public int moduleChanges() {
+        return moduleChanges;
     }
 
     @Override
