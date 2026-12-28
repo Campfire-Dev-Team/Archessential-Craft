@@ -510,19 +510,24 @@ public final class AlchemyGameTests {
         h.assertTrue(fooled!=null&&fooled.getDisplay()!=null&&fooled.getDisplay().shouldAnnounceChat(),
                 "Being fooled advancement announces to chat");
 
-        var target=h.spawn(EntityType.VILLAGER,new BlockPos(2,2,2));
+        // Keep damage-test subjects above the shared test-template layer so neighboring test structures cannot
+        // suffocate them while the tests run in the same batch.
+        var target=h.spawn(EntityType.VILLAGER,new BlockPos(2,20,2));
         target.setNoAi(true);
+        target.setNoGravity(true);
         target.setHealth(target.getMaxHealth());
         VirulentWasteItem.applyEffects(target);
-        var wounded=h.spawn(EntityType.VILLAGER,new BlockPos(4,2,2));
+        var wounded=h.spawn(EntityType.VILLAGER,new BlockPos(4,20,2));
         wounded.setNoAi(true);
+        wounded.setNoGravity(true);
         wounded.setHealth(14.0F);
         VirulentWasteItem.applyEffects(wounded);
         for(long delay:new long[]{2,12,22,32,42,52}) h.runAfterDelay(delay,() -> {
             if(wounded.isAlive()) wounded.heal(1.0F);
         });
-        var doomed=h.spawn(EntityType.VILLAGER,new BlockPos(1,2,2));
+        var doomed=h.spawn(EntityType.VILLAGER,new BlockPos(1,20,2));
         doomed.setNoAi(true);
+        doomed.setNoGravity(true);
         doomed.setHealth(13.0F);
         VirulentWasteItem.applyEffects(doomed);
         for(long delay:new long[]{2,12,22}) h.runAfterDelay(delay,() -> {
@@ -543,14 +548,16 @@ public final class AlchemyGameTests {
         });
     }
     @GameTest(template="alchemy_test",timeoutTicks=80) public static void virulentWasteBypassesProtections(GameTestHelper h) {
-        var resistant=h.spawn(EntityType.VILLAGER,new BlockPos(1,2,1));
+        var resistant=h.spawn(EntityType.VILLAGER,new BlockPos(1,20,1));
         resistant.setNoAi(true);
+        resistant.setNoGravity(true);
         resistant.setHealth(2.0F);
         resistant.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,200,4));
         VirulentWasteItem.applyEffects(resistant);
 
-        var totem=h.spawn(EntityType.VILLAGER,new BlockPos(3,2,1));
+        var totem=h.spawn(EntityType.VILLAGER,new BlockPos(3,20,1));
         totem.setNoAi(true);
+        totem.setNoGravity(true);
         totem.setHealth(2.0F);
         totem.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.TOTEM_OF_UNDYING));
         VirulentWasteItem.applyEffects(totem);
